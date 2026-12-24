@@ -1,5 +1,6 @@
 import DuoCore
 import Observation
+import simd
 import SwiftUI
 
 /// The six dials and what is being done with them. Works the same with a controller and a finger, over the game,
@@ -18,7 +19,9 @@ final class Deck {
     private(set) var comparison: Comparison?
     private(set) var line: Float = 0.5
     private(set) var zoom: Float = 1
-    @ObservationIgnored private var centre = SIMD2<Float>(0.5, 0.5), ticker: Task<Void, Never>?, stick = (SIMD2<Float>.zero, SIMD2<Float>.zero, Float(0))
+    @ObservationIgnored private var centre = SIMD2<Float>(0.5, 0.5)
+    @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored private var stick = (SIMD2<Float>.zero, SIMD2<Float>.zero, Float(0))
 
     var current: Dial { Dials.all[dial] }
     var info: KnobInfo { current.knobs[knob ?? 0] }

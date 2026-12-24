@@ -1,4 +1,5 @@
 import CoreMedia
+import QuartzCore
 import DuoCore
 import VideoToolbox
 

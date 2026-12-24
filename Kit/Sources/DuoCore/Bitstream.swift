@@ -39,6 +39,17 @@ public struct PictureFacts: Equatable, Sendable {
         guard !bits.failed, width > 0, height > 0, width <= 16384, height <= 16384, self.bits <= 16 else { return nil }
     }
 
+    /// The bytes DuoShine puts before each PyroWave frame, which PyroWave itself doesn't see.
+    public static let pyrowaveHeader = 8
+
+    /// Width, height and whether it is HDR from those bytes. Depth and colour were agreed when the stream began.
+    public init?(pyrowave data: UnsafeRawBufferPointer, like agreed: PictureFacts?) {
+        guard data.count > Self.pyrowaveHeader else { return nil }
+        let word = { Int(UInt16(littleEndian: data.loadUnaligned(fromByteOffset: $0 * 2, as: UInt16.self))) }
+        guard word(0) > 0, word(1) > 0, word(0) <= 16384, word(1) <= 16384 else { return nil }
+        self.init(width: word(0), height: word(1), bits: agreed?.bits ?? 8, fullColour: agreed?.fullColour ?? false, transfer: word(2) == 1 ? 16 : nil)
+    }
+
     /// From an AV1 frame that starts with a sequence header. Also gives the header, which Apple's decoder wants on its own.
     public static func av1(_ data: UnsafeRawBufferPointer) -> (facts: PictureFacts, header: [UInt8], profile: Int, level: Int, tier: Int)? {
         var at = 0

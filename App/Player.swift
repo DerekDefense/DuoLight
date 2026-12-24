@@ -16,7 +16,9 @@ final class Player {
     }
 
     private(set) var phase = Phase.idle
-    private(set) var pc: PC?, game: Game?, plan: Plan?
+    private(set) var pc: PC?
+    private(set) var game: Game?
+    private(set) var plan: Plan?
     private(set) var figures = Figures.Reading()
     private(set) var shine: ShineStatus?
     private(set) var screen = Screen.inner
@@ -31,12 +33,17 @@ final class Player {
     let pads: Controllers
 
     @ObservationIgnored private let engine = DispatchQueue(label: "Stream", qos: .userInitiated)
-    @ObservationIgnored private var stream: GameStream?, client: PCClient?, info = PCInfo()
+    @ObservationIgnored private var stream: GameStream?
+    @ObservationIgnored private var client: PCClient?
+    @ObservationIgnored private var info = PCInfo()
     @ObservationIgnored private var ability = Ability()
     @ObservationIgnored private var turn = 0              // which stream the present one is; older ones' news is ignored
-    @ObservationIgnored private var pending: Task<Void, Never>?, clock: Task<Void, Never>?, demo: SamplePlayer?
+    @ObservationIgnored private var pending: Task<Void, Never>?
+    @ObservationIgnored private var clock: Task<Void, Never>?
+    @ObservationIgnored private var demo: SamplePlayer?
     @ObservationIgnored private var blocked: [Knob: String] = [:]
-    @ObservationIgnored private var tries = 0, paused = false
+    @ObservationIgnored private var tries = 0
+    @ObservationIgnored private var paused = false
 
     init(pads: Controllers) {
         self.pads = pads

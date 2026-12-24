@@ -236,7 +236,9 @@ struct PINView: View {
 struct AddView: View {
     @Environment(Model.self) private var model
     @Environment(\.dismiss) private var dismiss
-    @State private var address = "", problem: String?, busy = false
+    @State private var address = ""
+    @State private var problem: String?
+    @State private var busy = false
     var body: some View {
         NavigationStack {
             Form {

@@ -77,6 +77,7 @@ public struct PCInfo: Equatable, Sendable {
     public var codecs: Int32 = 0
     /// Set when the PC runs DuoShine.
     public var duoShine: Int?
+    public init() {}
 }
 
 /// Lets a waiting request be stopped from elsewhere.

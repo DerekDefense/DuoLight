@@ -34,6 +34,7 @@ final class Screenless: PictureSink, SoundSink, ControllerSink, @unchecked Senda
                     data.replaceSubrange(at..<at + 4, with: [0, 0, 0, 1]); at += 4 + size
                 }
             }
+            if stream?.plan.codec == .pyrowave { try! file.truncate(atOffset: 0) }   // only the newest frame, as each stands alone
             try! file.write(contentsOf: data)
         }
         return true

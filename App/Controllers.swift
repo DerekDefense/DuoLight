@@ -2,6 +2,7 @@ import CoreHaptics
 import DuoCore
 import GameController
 import Observation
+import QuartzCore
 
 /// What a press means in DuoLight's own screens.
 enum Press { case up, down, left, right, accept, back, first, second, previous, next, tune, home }

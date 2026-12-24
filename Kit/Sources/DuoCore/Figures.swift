@@ -44,6 +44,7 @@ public final class Figures: @unchecked Sendable {
         var facts: PictureFacts?
         if frame.isKey {
             if codec == .hevc { facts = frame.parameterSets.first { $0.first.map { $0 >> 1 & 0x3f == 33 } ?? false }.flatMap { PictureFacts(hevc: $0) } }
+            if codec == .pyrowave { facts = PictureFacts(pyrowave: UnsafeRawBufferPointer(start: frame.data, count: frame.length), like: lock.withLock { reading.picture }) }
             if codec == .av1 { facts = PictureFacts.av1(UnsafeRawBufferPointer(start: frame.data, count: frame.length))?.facts }
         }
         lock.withLock {

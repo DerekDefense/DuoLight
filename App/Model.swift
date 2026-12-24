@@ -25,7 +25,9 @@ final class Model {
     var lastGame: [String: Int] { didSet { Saved.write(lastGame, "last") } }
 
     @ObservationIgnored private lazy var identity: Identity? = Vault.identity()
-    @ObservationIgnored private var finder: Finder?, rounds: Task<Void, Never>?, stopper: Stopper?
+    @ObservationIgnored private var finder: Finder?
+    @ObservationIgnored private var rounds: Task<Void, Never>?
+    @ObservationIgnored private var stopper: Stopper?
 
     private init() {
         player = Player(pads: pads)

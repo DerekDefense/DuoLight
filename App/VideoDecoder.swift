@@ -207,14 +207,11 @@ final class PyroDecoder: @unchecked Sendable {
         return pyrowave_decoder_create(&info, &decoder) == PYROWAVE_SUCCESS
     }
 
-    /// The frame starts with eight bytes of ours: width, height, whether it is HDR, and a zero.
     func decode(_ frame: EncodedFrame, done: @escaping @Sendable (PlaneSet, PictureFacts) -> Void) -> Bool {
-        guard frame.length > 8 else { return true }
-        let head = (0..<4).map { Int(frame.data.loadUnaligned(fromByteOffset: $0 * 2, as: UInt16.self)) }
-        guard head[0] > 0, head[1] > 0 else { return true }
-        if head[0] != facts.width || head[1] != facts.height { guard make(Size(head[0], head[1])) else { return true } }
-        facts.transfer = head[2] == 1 ? 16 : nil
-        return decode(frame.data + 8, frame.length - 8, facts, done: done)
+        guard let new = PictureFacts(pyrowave: UnsafeRawBufferPointer(start: frame.data, count: frame.length), like: facts) else { return true }
+        if new.width != facts.width || new.height != facts.height { guard make(Size(new.width, new.height)) else { return true } }
+        facts = new
+        return decode(frame.data + PictureFacts.pyrowaveHeader, frame.length - PictureFacts.pyrowaveHeader, facts, done: done)
     }
 
     func decode(_ data: UnsafeRawPointer, _ length: Int, _ facts: PictureFacts, done: @escaping @Sendable (PlaneSet, PictureFacts) -> Void) -> Bool {
