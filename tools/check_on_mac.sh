@@ -11,7 +11,7 @@ build() { # destination
 	xcodebuild -project DuoLight.xcodeproj -scheme DuoLight -configuration Release -destination "$1" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build >build.log 2>&1
 	local code=$?
 	grep -E '(error|warning): |BUILD' build.log | grep -vE 'appintents|Kit/Sources/(CEngine|PyroWave)' | sort -u | cut -c1-400 | head -150
-	[[ $code == 0 ]] || { echo "--- last lines"; tail -40 build.log | cut -c1-400; }
+	[[ $code == 0 ]] || grep -A6 -E 'error: ' build.log | grep -vE '^\s*(cd|builtin)' | cut -c1-300 | head -150
 	say "build for $1: exit $code"
 	return $code
 }

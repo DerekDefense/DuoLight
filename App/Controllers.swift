@@ -74,7 +74,8 @@ final class Controllers {
 final class Seat {
     let controller: GCController, number: Int
     let traits: PadTraits
-    var deadZone: Float = 0.05, swap = false, touchpadOn = true, motionOn = true { didSet { updateMotion() } }
+    var deadZone: Float = 0.05, swap = false, touchpadOn = true
+    var motionOn = true { didSet { updateMotion() } }
     /// After the interface closes, what is still held doesn't count until it was let go.
     var waitForRelease = false
     private weak var hub: Controllers?

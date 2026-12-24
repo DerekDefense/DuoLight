@@ -184,7 +184,7 @@ struct KnobRow: View {
                         ForEach(Array(deck.current.knobs.enumerated()), id: \.element.id) { i, info in
                             DialFace(name: info.name, symbol: nil, info: info, value: player.setup[info.knob], actual: player.plan?.notes[info.knob] == nil, focused: i == deck.knob, large: large) {
                                 deck.knob = i
-                            } turn: { player.set(info.knob, to: $0) } more: nil
+                            } turn: { player.set(info.knob, to: $0) }
                             .frame(width: large ? 150 : 118).id(i)
                         }
                     }
@@ -200,7 +200,8 @@ struct KnobRow: View {
 /// One dial: an arc that fills, the value, and its name. Drag up and down or sideways to turn it.
 struct DialFace: View {
     let name: String, symbol: String?, info: KnobInfo, value: Setting, actual: Bool, focused: Bool, large: Bool
-    let choose: () -> Void, turn: (Setting) -> Void, more: (() -> Void)?
+    let choose: () -> Void, turn: (Setting) -> Void
+    var more: (() -> Void)? = nil
     @State private var grabbed: Double?
 
     var body: some View {

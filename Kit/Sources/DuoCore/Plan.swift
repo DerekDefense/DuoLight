@@ -125,7 +125,7 @@ public struct Plan: Equatable, Sendable {
     /// Which changes the running stream can take from DuoShine without starting over.
     public func canBecome(_ other: Plan) -> Bool {
         var same = other
-        same.size = size; same.fps = fps; same.megabits = megabits; same.protection = protection; same.hdr = hdr; same.notes = notes
-        return same == self && (hdr == other.hdr || tenBit)
+        same.size = size; same.fps = fps; same.megabits = megabits; same.protection = protection; same.notes = notes
+        return same == self
     }
 }

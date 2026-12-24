@@ -114,7 +114,7 @@ public enum Dials {
         ]),
         Dial(id: "colour", name: "Colour", symbol: "circle.lefthalf.filled", knobs: [
             KnobInfo(knob: .hdr, name: "HDR", look: "Look at lamps, sky and fire: they should be bright without washing out. The game needs HDR on too.",
-                     range: .flag, effect: .fromPC),
+                     range: .flag, effect: .reconnect),
             KnobInfo(knob: .fullColour, name: "Full colour (4:4:4)", look: "Look at thin red or blue text on dark. Without it, colour is sent at half the sharpness.",
                      range: .flag, effect: .reconnect),
             KnobInfo(knob: .tenBit, name: "Smooth shades (10-bit)", look: "Look at fog and evening skies: bands should disappear. HDR always uses it.",
