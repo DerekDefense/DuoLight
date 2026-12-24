@@ -344,6 +344,9 @@ static int reconstructFrame(PRTP_VIDEO_QUEUE queue) {
                 queue->currentFrameNumber);
 #endif
 
+        // DuoLight: the engine has a place for this count, but only fills it for sound.
+        atomic_fetch_add_explicit(&queue->stats.packetCountFecRecovered, queue->bufferDataPackets - queue->receivedDataPackets, memory_order_relaxed);
+
         // Report the final FEC status if we needed to perform a recovery
         reportFinalFrameFecStatus(queue);
     }

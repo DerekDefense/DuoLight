@@ -228,10 +228,11 @@ public final class GameStream: @unchecked Sendable {
         return LiGetEstimatedRttInfo(&time, &spread) ? Double(time) : nil
     }
 
-    public var losses: (packets: Int, repaired: Int, lost: Int, bytes: UInt32) {
+    /// Pieces of the picture that went missing on the way and were rebuilt from the extra data.
+    public var repaired: (pieces: Int, of: Int) {
         var s = RTP_VIDEO_STATS()
         LiGetRTPVideoStats(&s)
-        return (Int(s.packetCountVideo), Int(s.packetCountFecRecovered), Int(s.packetCountFecFailed), s.byteCountReceived)
+        return (Int(s.packetCountFecRecovered), Int(s.packetCountVideo))
     }
 
     /// How bright the PC says its picture can get, in nits.

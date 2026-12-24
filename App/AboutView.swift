@@ -89,7 +89,7 @@ struct AboutView: View {
         }
         if let p = f.picture {
             facts.append(("Arrived", "\(f.codec?.name ?? "?") \(p.width) × \(p.height), \(p.hdr ? "HDR" : "SDR"), \(p.bits)-bit \(p.fullColour ? "4:4:4" : "4:2:0"), \(String(format: "%.1f fps, %.1f Mbps", f.arrivingFPS, f.megabits))"))
-            facts.append(("Shown", String(format: "%.1f fps, %.1f ms uneven, %d lost, %d skipped", f.shownFPS, f.unevenness, f.lostFrames, f.skippedFrames)))
+            facts.append(("Shown", String(format: "%.1f fps, %.1f ms uneven, %d frames lost, %d skipped, %d of %d pieces repaired", f.shownFPS, f.unevenness, f.lostFrames, f.skippedFrames, f.repaired, f.pieces)))
             facts.append(("Delay", String(format: "%.1f ms: PC %.1f, network %.1f, gathering %.1f, decoding %.1f (slowest %.1f), screen %.1f", f.total, f.pc ?? -1, f.network ?? -1, f.gather, f.decode, f.slowDecode, f.screen)))
         }
         if let s = player.shine { facts.append(("DuoShine", "\(s.version), \(s.stream?.encoder ?? "no stream"), capture \(s.stream?.capture ?? "?"), screen \(s.screen ?? "?")")) }

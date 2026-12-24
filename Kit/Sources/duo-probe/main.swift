@@ -106,9 +106,9 @@ do {
             Thread.sleep(forTimeInterval: 3)
             print("DuoShine says:", try client.shine().stream as Any)
         }
-        let r = stream.figures.read(now: GameStream.now, roundTrip: stream.roundTrip), losses = stream.losses
+        let r = stream.figures.read(now: GameStream.now, roundTrip: stream.roundTrip, repaired: stream.repaired)
         print(String(format: "arriving %.1f fps, %.1f Mbps, PC %.1f ms, network %.1f ms, gather %.1f ms", r.arrivingFPS, r.megabits, r.pc ?? -1, r.network ?? -1, r.gather))
-        print("picture:", r.picture.map { "\($0.width)x\($0.height) \($0.bits)-bit \($0.fullColour ? "4:4:4" : "4:2:0")" } ?? "unknown", "keys", sink.keys, "lost frames", r.lostFrames, "losses", losses)
+        print("picture:", r.picture.map { "\($0.width)x\($0.height) \($0.bits)-bit \($0.fullColour ? "4:4:4" : "4:2:0")" } ?? "unknown", "keys", sink.keys, "lost frames", r.lostFrames, "repaired", r.repaired, "of", r.pieces)
         print("sound: \(r.channels) channels, loudest \(sink.loudest)")
         stream.stop()
         if options["quit"] == "yes" { try client.quit() }

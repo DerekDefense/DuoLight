@@ -13,6 +13,8 @@ public final class Figures: @unchecked Sendable {
         /// The slowest 1% of decodes.
         public var slowDecode = 0.0
         public var lostFrames = 0, skippedFrames = 0
+        /// Pieces rebuilt from the loss protection, and how many there were in all.
+        public var repaired = 0, pieces = 0
         /// How uneven the shown frames are: the spread of the time between them.
         public var unevenness = 0.0
         /// Added up from the parts above. Leaves out the controller's own radio and the screen's own response.
@@ -74,7 +76,7 @@ public final class Figures: @unchecked Sendable {
 
     public func skipped() { lock.withLock { reading.skippedFrames += 1 } }
 
-    public func read(now: UInt64, roundTrip: Double?) -> Reading {
+    public func read(now: UInt64, roundTrip: Double?, repaired: (pieces: Int, of: Int)? = nil) -> Reading {
         lock.withLock {
             var r = reading
             let since = now > window ? now - window : 0
@@ -88,6 +90,7 @@ public final class Figures: @unchecked Sendable {
             let pc = a.compactMap(\.pc)
             r.pc = pc.isEmpty ? nil : Self.mean(pc)
             r.network = roundTrip.map { $0 / 2 }
+            if let repaired { r.repaired = repaired.pieces; r.pieces = repaired.of }
             r.decode = Self.mean(s.map(\.decode))
             r.slowDecode = s.map(\.decode).sorted().dropLast(s.count / 100).last ?? 0
             r.screen = Self.mean(s.map(\.wait))

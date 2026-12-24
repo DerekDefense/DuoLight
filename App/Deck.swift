@@ -282,7 +282,7 @@ struct Advice: View {
         let f = player.figures
         switch knob {
         case .megabits, .codec: return (String(format: "%.0f", f.megabits), "Mbps arriving")
-        case .protection: return ("\(f.lostFrames)", "frames lost")
+        case .protection: return ("\(f.lostFrames)", f.repaired > 0 ? "frames lost, \(f.repaired) pieces repaired" : "frames lost")
         case .sharpness, .fit, .upscale, .sharpen: return f.picture.map { ("\($0.width)×\($0.height)", "arriving") }
         case .speed: return (String(format: "%.0f", f.shownFPS), "frames shown a second")
         case .pacing: return (String(format: "%.1f", f.unevenness), "ms uneven")

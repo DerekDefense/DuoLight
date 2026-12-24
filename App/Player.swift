@@ -308,7 +308,7 @@ final class Player {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard let self, !Task.isCancelled else { return }
-                let reading = source.read(now: GameStream.now, roundTrip: stream?.roundTrip)
+                let reading = source.read(now: GameStream.now, roundTrip: stream?.roundTrip, repaired: stream?.repaired)
                 if reading != self.figures { self.figures = reading }
                 if reading.arrivingFPS > 0, count > 40 { self.tries = 0 }
                 count += 1
