@@ -11,6 +11,22 @@ int chooseVideoFormat(int supportedVideoFormats, int serverCodecModeSupport, con
         return 0;
     }
 
+    // DuoLight: PyroWave, asked for alone and only when the host announces it. The formats are listed best first.
+    if ((supportedVideoFormats & VIDEO_FORMAT_MASK_PYROWAVE) && strstr(sdpPayload, "PYROWAVE/90000") != NULL) {
+        if ((supportedVideoFormats & VIDEO_FORMAT_PYROWAVE_HDR10_444) && (serverCodecModeSupport & SCM_PYROWAVE_HDR10_444)) {
+            return VIDEO_FORMAT_PYROWAVE_HDR10_444;
+        }
+        if ((supportedVideoFormats & VIDEO_FORMAT_PYROWAVE_444) && (serverCodecModeSupport & SCM_PYROWAVE_444)) {
+            return VIDEO_FORMAT_PYROWAVE_444;
+        }
+        if ((supportedVideoFormats & VIDEO_FORMAT_PYROWAVE_HDR10) && (serverCodecModeSupport & SCM_PYROWAVE_HDR10)) {
+            return VIDEO_FORMAT_PYROWAVE_HDR10;
+        }
+        if ((supportedVideoFormats & VIDEO_FORMAT_PYROWAVE) && (serverCodecModeSupport & SCM_PYROWAVE)) {
+            return VIDEO_FORMAT_PYROWAVE;
+        }
+    }
+
     if (strstr(sdpPayload, "AV1/90000") != NULL) {
         if ((supportedVideoFormats & VIDEO_FORMAT_AV1_HIGH10_444) && (serverCodecModeSupport & SCM_AV1_HIGH10_444)) {
             return VIDEO_FORMAT_AV1_HIGH10_444;
@@ -85,6 +101,11 @@ int getVideoBitStreamFormat(int videoFormat) {
             return 3;
         case VIDEO_FORMAT_H263P:
             return 4;
+        case VIDEO_FORMAT_PYROWAVE: // DuoLight
+        case VIDEO_FORMAT_PYROWAVE_444:
+        case VIDEO_FORMAT_PYROWAVE_HDR10:
+        case VIDEO_FORMAT_PYROWAVE_HDR10_444:
+            return 100;
         default:
             return -1;
     }

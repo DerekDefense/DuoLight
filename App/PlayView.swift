@@ -100,7 +100,7 @@ struct Folded<Upper: View, Lower: View>: View {
     var body: some View {
         GeometryReader { space in
             let whole = CGRect(origin: .zero, size: space.size)
-            let fold = space.reservedRegions(kind: .division, options: .includeInactive).first?.rect
+            let fold = space.reservedRegions(kind: .division, options: .includeInactive).first?.frame
                 ?? CGRect(x: 0, y: whole.midY, width: whole.width, height: 0)
             let across = fold.width >= fold.height
             let first = across ? CGRect(x: 0, y: 0, width: whole.width, height: fold.minY) : CGRect(x: 0, y: 0, width: fold.minX, height: whole.height)

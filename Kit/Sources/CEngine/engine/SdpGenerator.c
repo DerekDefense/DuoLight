@@ -178,7 +178,7 @@ static PSDP_OPTION getAttributesList(void) {
         err |= addAttributeString(&optionHead, "x-ss-general.encryptionEnabled", payloadStr);
 
         // Enable YUV444 if requested
-        if (NegotiatedVideoFormat & VIDEO_FORMAT_MASK_YUV444) {
+        if (NegotiatedVideoFormat & (VIDEO_FORMAT_MASK_YUV444 | VIDEO_FORMAT_PYROWAVE_444 | VIDEO_FORMAT_PYROWAVE_HDR10_444)) { // DuoLight: PyroWave
             err |= addAttributeString(&optionHead, "x-ss-video[0].chromaSamplingType", "1");
         }
         else {
@@ -342,7 +342,7 @@ static PSDP_OPTION getAttributesList(void) {
     snprintf(payloadStr, sizeof(payloadStr), "%d", slicesPerFrame);
     err |= addAttributeString(&optionHead, "x-nv-video[0].videoEncoderSlicesPerFrame", payloadStr);
 
-    if (NegotiatedVideoFormat & (VIDEO_FORMAT_MASK_AV1 | VIDEO_FORMAT_MASK_MPEG2 | VIDEO_FORMAT_MASK_H263P)) {
+    if (NegotiatedVideoFormat & (VIDEO_FORMAT_MASK_AV1 | VIDEO_FORMAT_MASK_MPEG2 | VIDEO_FORMAT_MASK_H263P | VIDEO_FORMAT_MASK_PYROWAVE)) {
         // Sunshine codec extensions use GameStream framing and shared wire identifiers.
         snprintf(payloadStr, sizeof(payloadStr), "%d", getVideoBitStreamFormat(NegotiatedVideoFormat));
         if (NegotiatedVideoFormat & (VIDEO_FORMAT_MASK_MPEG2 | VIDEO_FORMAT_MASK_H263P)) {
@@ -360,7 +360,7 @@ static PSDP_OPTION getAttributesList(void) {
     }
 
     // Enable HDR if requested
-    if (NegotiatedVideoFormat & VIDEO_FORMAT_MASK_10BIT) {
+    if (NegotiatedVideoFormat & (VIDEO_FORMAT_MASK_10BIT | VIDEO_FORMAT_PYROWAVE_HDR10 | VIDEO_FORMAT_PYROWAVE_HDR10_444)) { // DuoLight: PyroWave
         err |= addAttributeString(&optionHead, "x-nv-video[0].dynamicRangeMode", "1");
     }
     else {

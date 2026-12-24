@@ -30,6 +30,13 @@ static bool receivedFullFrame;
 // and subsequent packet/frame bursts that follow.
 #define RTP_RECV_PACKETS_BUFFERED 2048
 
+// DuoLight: 2048 packets are only 29 ms at 800 Mbps, less than one of Wi-Fi's ordinary pauses. Keep room for 60 ms.
+// bindUdpSocket() steps down by itself if the system allows less.
+static int receivePacketsBuffered(void) {
+    int packets = (int)((long long)StreamConfig.bitrate * 60 / 8 / StreamConfig.packetSize);
+    return packets > RTP_RECV_PACKETS_BUFFERED ? packets : RTP_RECV_PACKETS_BUFFERED;
+}
+
 // Initialize the video stream
 void initializeVideoStream(void) {
     initializeVideoDepacketizer(StreamConfig.packetSize);
@@ -308,7 +315,7 @@ int startVideoStream(void* rendererContext, int drFlags) {
     }
 
     rtpSocket = bindUdpSocket(RemoteAddr.ss_family, &LocalAddr, AddrLen,
-                              RTP_RECV_PACKETS_BUFFERED * (StreamConfig.packetSize + MAX_RTP_HEADER_SIZE),
+                              receivePacketsBuffered() * (StreamConfig.packetSize + MAX_RTP_HEADER_SIZE),
                               SOCK_QOS_TYPE_VIDEO);
     if (rtpSocket == INVALID_SOCKET) {
         VideoCallbacks.cleanup();

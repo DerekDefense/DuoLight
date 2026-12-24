@@ -92,6 +92,19 @@ do {
         try stream.start(client, info: info, game: game)
         print(String(format: "playing after %.2f s", Date().timeIntervalSince(began)))
         Thread.sleep(forTimeInterval: Double(options["seconds"] ?? "6")!)
+        // change=sharpness:50+speed:30   with DuoShine, while it plays
+        if let wish = options["change"] {
+            for part in wish.split(separator: "+") { let kv = part.split(separator: ":"); changes[Knob(rawValue: String(kv[0]))!] = .number(Double(kv[1])!) }
+            let next = Plan(Setup.standard(for: .inner).laying(changes), ability: ability, pc: info)
+            print("can change without starting over:", plan.canBecome(next))
+            let before = stream.figures.read(now: GameStream.now, roundTrip: nil), begun = Date(), keys = sink.keys
+            print(String(format: "before: %dx%d %.1f fps %.1f Mbps", before.picture?.width ?? 0, before.picture?.height ?? 0, before.arrivingFPS, before.megabits))
+            let status = try client.change(to: next)
+            while sink.keys == keys, Date().timeIntervalSince(begun) < 5 { usleep(1000) }
+            print(String(format: "new picture after %.0f ms", Date().timeIntervalSince(begun) * 1000), status)
+            Thread.sleep(forTimeInterval: 3)
+            print("DuoShine says:", try client.shine().stream as Any)
+        }
         let r = stream.figures.read(now: GameStream.now, roundTrip: stream.roundTrip), losses = stream.losses
         print(String(format: "arriving %.1f fps, %.1f Mbps, PC %.1f ms, network %.1f ms, gather %.1f ms", r.arrivingFPS, r.megabits, r.pc ?? -1, r.network ?? -1, r.gather))
         print("picture:", r.picture.map { "\($0.width)x\($0.height) \($0.bits)-bit \($0.fullColour ? "4:4:4" : "4:2:0")" } ?? "unknown", "keys", sink.keys, "lost frames", r.lostFrames, "losses", losses)

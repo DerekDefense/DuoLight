@@ -72,8 +72,8 @@ fragment float4 paint(Corner in [[stage_in]], constant Look &look [[buffer(0)]],
         }
         c = a;
     } else {
-        // Half-size colour sits over the left of each pair of pixels.
-        float2 shift = small.x < size.x ? float2(0.25 / small.x, 0) : float2(0);
+        // Half-size colour sits over the left of each pair of pixels in HEVC and AV1, and in the middle in PyroWave.
+        float2 shift = small.x < size.x && !separate ? float2(0.25 / small.x, 0) : float2(0);
         c = colour(cb, cr, separate, uv + shift);
     }
 
