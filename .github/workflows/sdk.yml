@@ -1,0 +1,19 @@
+name: SDK
+
+# Prints Apple's definitions of the newest interfaces. Runs only when the list of interfaces changes.
+on:
+  push:
+    paths: ["tools/print_sdk.sh", ".github/workflows/sdk.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  print:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: tools/print_sdk.sh
