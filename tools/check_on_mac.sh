@@ -1,0 +1,52 @@
+#!/bin/bash
+# Runs on a GitHub Mac. Everything it finds goes into the log, pictures included, because the log can be read from anywhere:
+#   tools/pictures_from_log.py LOG FOLDER
+#   check_on_mac.sh compile            builds for real devices
+#   check_on_mac.sh look "DEVICE" STAGES...   photographs the app's screens on a simulator
+set -uo pipefail
+cd "$(dirname "$0")/.."
+say() { echo "[${SECONDS}s] $*"; }
+
+build() { # destination
+	xcodebuild -project DuoLight.xcodeproj -scheme DuoLight -configuration Release -destination "$1" -derivedDataPath build CODE_SIGNING_ALLOWED=NO build >build.log 2>&1
+	local code=$?
+	grep -E '(error|warning): |BUILD' build.log | grep -vE 'appintents|Kit/Sources/(CEngine|PyroWave)' | sort -u | cut -c1-400 | head -150
+	[[ $code == 0 ]] || { echo "--- last lines"; tail -40 build.log | cut -c1-400; }
+	say "build for $1: exit $code"
+	return $code
+}
+
+picture() { # simulator, display, name
+	xcrun simctl io "$1" screenshot --display="$2" "$3.png" >/dev/null 2>&1 || { say "no picture of $3"; return; }
+	sips -s format jpeg -s formatOptions 75 -Z 1800 "$3.png" --out "$3.jpg" >/dev/null
+	base64 -i "$3.jpg" | fold -w 400 | sed "s/^/PICTURE $3 /"
+	say "picture $3"
+}
+
+if [[ $1 == compile ]]; then
+	build 'generic/platform=iOS'
+	exit
+fi
+
+device=$2; shift 2
+id=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+print([d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"] == sys.argv[1]][-1])' "$device")
+xcrun simctl boot "$id" &
+build 'generic/platform=iOS Simulator' || exit 1
+xcrun simctl bootstatus "$id" >/dev/null; say "$device is on"
+xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/DuoLight.app || exit 1
+# The real screens are the only ports of display class 0.
+screens=$(xcrun simctl io "$id" enumerate | awk '/UUID:/ {id = $2} /Display class: 0/ {print id}')
+say "screens: $(echo $screens)"
+short=$(tr -dc 'A-Za-z' <<<"$device")
+for stage in "$@"; do
+	xcrun simctl terminate "$id" com.derekdefense.duolight >/dev/null 2>&1
+	xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.err" "$id" com.derekdefense.duolight -stage "$stage" || { say "couldn't open $stage"; continue; }
+	[[ $stage == checks ]] && sleep 45 || sleep 12
+	n=1; for s in $screens; do picture "$id" "$s" "$short-$stage-$n"; n=$((n + 1)); done
+	grep -E 'CHECK|Fatal|error' app.log app.err | cut -c1-300 | head -20
+done
+crash=$(ls -t ~/Library/Logs/DiagnosticReports/DuoLight* 2>/dev/null | head -1)
+[[ -z $crash ]] || { say "it crashed"; head -c 6000 "$crash"; }
+true

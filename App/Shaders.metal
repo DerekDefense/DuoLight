@@ -1,0 +1,103 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// Mirrors `Look` in GameView.swift. Everything is a float4 so both sides agree on the layout.
+struct Look {
+    float4 fromY, fromCb, fromCr;   // columns of the colour matrix
+    float4 levels;                  // stored-value scale, black, colour middle, 0
+    float4 area;                    // the part of the picture shown: x, y, width, height
+    float4 taste;                   // brightness, vividness, shadows, edge lift
+    float4 luma;                    // brightness plane: width, height; colour plane: width, height
+    float4 flags;                   // separate planes, HDR, crisp, imitate (1: 4:2:0, 2: SDR)
+};
+
+struct Corner { float4 position [[position]]; float2 at; };
+
+vertex Corner cover(uint id [[vertex_id]]) {
+    float2 at = float2((id << 1) & 2, id & 2);
+    return { float4(at * float2(2, -2) + float2(-1, 1), 0, 1), at };
+}
+
+constant float m1 = 0.1593017578125, m2 = 78.84375, c1 = 0.8359375, c2 = 18.8515625, c3 = 18.6875;
+static float3 fromPQ(float3 v) { float3 p = pow(max(v, 0), 1 / m2); return pow(max(p - c1, 0) / (c2 - c3 * p), 1 / m1); }   // 1 is 10,000 nits
+static float3 toPQ(float3 v) { float3 p = pow(max(v, 0), m1); return pow((c1 + c2 * p) / (1 + c3 * p), m2); }
+
+constexpr sampler smooth_(filter::linear, address::clamp_to_edge);
+
+// Catmull-Rom in nine taps: keeps edges tight when a smaller picture fills the screen.
+static float crispLuma(texture2d<float> t, float2 uv, float2 size) {
+    float2 p = uv * size, c = floor(p - 0.5) + 0.5, f = p - c;
+    float2 w0 = f * (-0.5 + f * (1 - 0.5 * f)), w1 = 1 + f * f * (-2.5 + 1.5 * f), w2 = f * (0.5 + f * (2 - 1.5 * f)), w3 = f * f * (-0.5 + 0.5 * f);
+    float2 w12 = w1 + w2, a = (c - 1) / size, b = (c + w2 / w12) / size, d = (c + 2) / size;
+    float s = 0;
+    s += t.sample(smooth_, float2(b.x, a.y)).r * w12.x * w0.y;
+    s += t.sample(smooth_, float2(a.x, b.y)).r * w0.x * w12.y;
+    s += t.sample(smooth_, float2(b.x, b.y)).r * w12.x * w12.y;
+    s += t.sample(smooth_, float2(d.x, b.y)).r * w3.x * w12.y;
+    s += t.sample(smooth_, float2(b.x, d.y)).r * w12.x * w3.y;
+    float total = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    return s / total;
+}
+
+static float2 colour(texture2d<float> cb, texture2d<float> cr, bool separate, float2 uv) {
+    return separate ? float2(cb.sample(smooth_, uv).r, cr.sample(smooth_, uv).r) : cb.sample(smooth_, uv).rg;
+}
+
+fragment float4 paint(Corner in [[stage_in]], constant Look &look [[buffer(0)]],
+                      texture2d<float> y [[texture(0)]], texture2d<float> cb [[texture(1)]], texture2d<float> cr [[texture(2)]]) {
+    float2 uv = look.area.xy + in.at * look.area.zw;
+    bool separate = look.flags.x > 0, hdr = look.flags.y > 0;
+    float2 size = look.luma.xy, small = look.luma.zw;
+
+    float light = look.flags.z > 0 ? crispLuma(y, uv, size) : y.sample(smooth_, uv).r;
+    if (look.taste.w > 0) {
+        float2 px = 1 / size;
+        float n = y.sample(smooth_, uv - float2(0, px.y)).r, s = y.sample(smooth_, uv + float2(0, px.y)).r;
+        float w = y.sample(smooth_, uv - float2(px.x, 0)).r, e = y.sample(smooth_, uv + float2(px.x, 0)).r;
+        float low = min(light, min(min(n, s), min(w, e))), high = max(light, max(max(n, s), max(w, e)));
+        // Never brighter or darker than the neighbours by much, which is what keeps outlines away.
+        float room = (high - low) * 0.25;
+        light = clamp(light + (light - (n + s + w + e) * 0.25) * look.taste.w * 1.5, low - room, high + room);
+    }
+
+    float2 c;
+    if (look.flags.w == 1) {
+        // What 4:2:0 would have left: one colour for every four pixels, blended back up.
+        float2 half_ = floor(size * 0.5), p = uv * half_ - 0.5, f = fract(p), base = floor(p);
+        float2 a = 0;
+        for (int j = 0; j < 2; j++) for (int i = 0; i < 2; i++) {
+            float2 cell = clamp(base + float2(i, j), 0, half_ - 1);
+            float weight = (i ? f.x : 1 - f.x) * (j ? f.y : 1 - f.y);
+            a += weight * colour(cb, cr, separate, (cell * 2 + 1) / size);
+        }
+        c = a;
+    } else {
+        // Half-size colour sits over the left of each pair of pixels.
+        float2 shift = small.x < size.x ? float2(0.25 / small.x, 0) : float2(0);
+        c = colour(cb, cr, separate, uv + shift);
+    }
+
+    float k = look.levels.x;
+    float3 rgb = look.fromY.rgb * (light * k - look.levels.y) + look.fromCb.rgb * (c.x * k - look.levels.z) + look.fromCr.rgb * (c.y * k - look.levels.z);
+
+    float4 taste = look.taste;
+    bool touched = taste.x != 1 || taste.y != 1 || taste.z != 0, flat = look.flags.w == 2;
+    if (touched || (hdr && flat)) {
+        float3 lin = hdr ? fromPQ(rgb) * 10000 / 203 : pow(max(rgb, 0), 2.2);      // 1 is paper white
+        float3 weights = hdr ? float3(0.2627, 0.6780, 0.0593) : float3(0.2126, 0.7152, 0.0722);
+        if (flat) {
+            // An ordinary picture: nothing brighter than paper white, with the usual soft shoulder, and no wide colours.
+            float g = dot(lin, weights), t = g > 0.7 ? 0.7 + 0.3 * (1 - exp(-(g - 0.7) / 0.6)) : g;
+            lin *= g > 0 ? t / g : 0;
+            const float3x3 narrow = float3x3(float3(1.6605, -0.1246, -0.0182), float3(-0.5876, 1.1329, -0.1006), float3(-0.0728, -0.0083, 1.1187));
+            const float3x3 wide = float3x3(float3(0.6274, 0.0691, 0.0164), float3(0.3293, 0.9195, 0.0880), float3(0.0433, 0.0114, 0.8956));
+            lin = wide * clamp(narrow * lin, 0, 1);
+        }
+        lin *= taste.x;
+        float grey = dot(lin, weights);
+        lin = max(mix(float3(grey), lin, taste.y), 0);
+        if (taste.z > 0) { float lift = taste.z * 0.12 * exp(-grey * 9); lin += lift * (grey > 0.0001 ? lin / max(grey, 0.02) : float3(0)); }
+        rgb = hdr ? toPQ(lin * 203 / 10000) : pow(lin, 1 / 2.2);
+    }
+    return float4(saturate(rgb), 1);
+}

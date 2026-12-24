@@ -1,0 +1,41 @@
+name: App
+
+# Finds mistakes only Apple's tools can find, and photographs the screens. Nobody should wait for it: it is slow.
+on:
+  push:
+    paths: ["App/**", "Kit/**", "DuoLight*", "tools/check_on_mac.sh", ".github/workflows/app.yml"]
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: tools/check_on_mac.sh compile
+
+  look:
+    needs: compile
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - device: iPhone Duo
+            stages: home pair tune play compare table checks
+          - device: iPad Pro 13-inch (M5)
+            stages: home tune compare checks
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: tools/check_on_mac.sh look "${{ matrix.device }}" ${{ matrix.stages }}

@@ -234,10 +234,15 @@ public final class GameStream: @unchecked Sendable {
         return (Int(s.packetCountVideo), Int(s.packetCountFecRecovered), Int(s.packetCountFecFailed), s.byteCountReceived)
     }
 
-    public var hdrMetadata: SS_HDR_METADATA? {
+    /// How bright the PC says its picture can get, in nits.
+    public var brightest: (peak: Float, darkest: Float)? {
         var data = SS_HDR_METADATA()
-        return LiGetHdrMetadata(&data) ? data : nil
+        guard LiGetHdrMetadata(&data), data.maxDisplayLuminance > 0 else { return nil }
+        return (Float(data.maxDisplayLuminance), Float(data.minDisplayLuminance) / 10000)
     }
+
+    /// Sends the engine's own words to the log, for reports.
+    public static func startLogging() { duo_set_log { if let line = $0 { Log.shared.add(String(cString: line)) } } }
 
     // MARK: The engine's callbacks
 

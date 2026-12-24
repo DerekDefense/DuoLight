@@ -17,7 +17,7 @@ case ${1:-} in
 start)
 	bg x90 Xvfb :90 -screen 0 1280x720x24 -nolisten tcp; bg x91 Xvfb :91 -screen 0 1280x720x24 -nolisten tcp; sleep 1.5
 	HOME=$P/host bg audio pulseaudio --exit-idle-time=-1 --load="module-null-sink sink_name=out" --load="module-native-protocol-unix"
-	printf '%s\n' 'sunshine_name = Trial' 'capture = x11' 'encoder = software' 'hevc_mode = 3' 'av1_mode = 3' 'address_family = ipv4' 'origin_web_ui_allowed = pc' 'upnp = disabled' >"$P/sunshine.conf"
+	printf '%s\n' 'sunshine_name = Trial' 'capture = x11' 'encoder = software' 'hevc_mode = 2' 'address_family = ipv4' 'origin_web_ui_allowed = pc' 'upnp = disabled' >"$P/sunshine.conf"
 	DISPLAY=:90 bg gears glxgears -geometry 700x500+40+40; DISPLAY=:90 bg clock xclock -digital -update 1 -geometry 420x60+780+60
 	S=${2:-sunshine}; HOME=$P/host "$S" --creds trial trial "$P/sunshine.conf" >/dev/null 2>&1
 	DISPLAY=:90 HOME=$P/host bg sunshine "$S" "$P/sunshine.conf"

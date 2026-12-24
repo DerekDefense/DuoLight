@@ -55,6 +55,12 @@ public final class Figures: @unchecked Sendable {
         }
     }
 
+    /// For the picture built into the app, which arrives from nowhere.
+    public func playing(sample: PictureFacts) { lock.withLock { reading.codec = .hevc; reading.picture = sample } }
+    public func sampleArrived(bytes: Int, at now: UInt64) {
+        lock.withLock { arrived.append(Moment(at: now, bytes: bytes)); arrived.removeAll { $0.at + window < now } }
+    }
+
     /// The decoder knows more than the headers for some codecs, such as the size after cropping.
     public func seen(_ facts: PictureFacts) { lock.withLock { reading.picture = facts } }
 
