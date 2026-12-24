@@ -1,5 +1,11 @@
 # DuoLight
 
-Nothing to use yet. `trial/` is a one-screen test app that finds out what can be built and seen on GitHub's Macs. It is not the design of the real app.
+A game streaming app for iPhone Duo and iPad Pro, with its own Liquid Glass interface. There is no app yet.
 
-`trial/DuoLight/sample.mp4` is 2.5 seconds of a test screen (Mesa's gears and a clock) streamed by Sunshine.
+- `decoder-test/` is a small app that finds out how much video a device can decode. Its results decide what DuoLight offers.
+
+## Decided so far
+
+- **The code is our own.** VoidLink and other apps are for ideas. None of their code, wording, artwork or layouts goes in here.
+- **The streaming engine** will be [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c), unchanged, so that its updates keep coming. It is under the GPL, so a licence goes in here before it does.
+- **HEVC first.** Bitrate, 4:4:4, HDR and surround sound are wanted. Their limits come from measurements, not guesses.
