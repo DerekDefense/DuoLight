@@ -11,6 +11,11 @@ struct Clip: Decodable {
     let planeSums: [Int]
 
     var format: String { "\(bits)-bit \(chroma)" }
+    /// The clips don't hit their bitrate exactly. This is what each one really has at 120 frames a second.
+    var realMbps: Double {
+        guard !frameSizes.isEmpty else { return 0 }
+        return Double(frameSizes.reduce(0, +)) / Double(frameSizes.count) * 8 * Measurement.framesPerSecond / 1e6
+    }
 }
 
 struct ClipList: Decodable {
@@ -79,10 +84,10 @@ func summary(of results: [Result], formats: [String]) -> [String] {
 func report(device: String, notes: [String], results: [Result], formats: [String], size: String) -> String {
     var lines = ["DuoLight decoder test 1", device, "Clips: HEVC, \(size), 120 fps"] + notes + [""]
     lines += summary(of: results, formats: formats) + [""]
-    lines.append("format, Mbps, verdict, typical ms, slowest ms, top fps, chip, picture, heat")
+    lines.append("format, Mbps, real Mbps, verdict, typical ms, slowest ms, top fps, chip, picture, heat")
     for result in results {
         let m = result.measurement
-        let start = "\(result.clip.format), \(result.clip.mbps), \(m.verdict.rawValue)"
+        let start = "\(result.clip.format), \(result.clip.mbps), \(Int(result.clip.realMbps.rounded())), \(m.verdict.rawValue)"
         if let problem = m.problem {
             lines.append("\(start), \(problem)")
         } else {
