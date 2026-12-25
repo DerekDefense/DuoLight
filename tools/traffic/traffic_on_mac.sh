@@ -79,7 +79,9 @@ ifconfig | awk '$1 == "inet" || $1 == "inet6" {sub(/%.*/, "", $2); print $2}' >"
 begun=$(date '+%Y-%m-%d %H:%M:%S')
 
 part "before the app"; sleep 40
-curl -sk -m 5 -o /dev/null https://127.0.0.1:47990 && curl -sS -m 5 -o /dev/null http://127.0.0.1:47989/serverinfo || { echo "The test PC no longer answers:"; tail -20 /tmp/pc/sunshine.log | cut -c1-200; exit 1; }
+# A busy Mac can keep Sunshine from answering for a while.
+answers() { for try in 1 2 3 4 5 6; do curl -sk -m 5 -o /dev/null https://127.0.0.1:47990 && curl -s -m 5 -o /dev/null http://127.0.0.1:47989/serverinfo && return; say "the test PC doesn't answer yet"; sleep 5; done; return 1; }
+answers || { echo "The test PC no longer answers:"; tail -20 /tmp/pc/sunshine.log | cut -c1-200; exit 1; }
 limit 6 dns-sd -B _nvstream._tcp local. | tail -3 # what everyone on the network can see
 xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/DuoLight.app || exit 1
 
