@@ -4,7 +4,28 @@ Recorded on GitHub's machines. Everything the whole computer sent and received w
 
 ## DuoLight
 
-*Not finished. The recordings on the simulated iPhone Duo and iPad Pro are being made.*
+**On the iPad Pro it talked only to the PC it plays from, and asked the local network where that PC is.** Recorded on 25 December 2026 ([run 51812484046](https://github.com/DerekDefense/DuoLight/actions/runs/51812484046), DuoLight 475b296) on the simulated iPad Pro: first start, finding the PC, pairing, a game, all six dials, leaving, the report, half a minute in the background and back, and five idle minutes with the app open.
+
+| With whom | For what | Sent | Received |
+| --- | --- | --- | --- |
+| the PC | asks what it is, and pairs (port 47989) | 19.9 kB | 60.9 kB |
+| the PC | games, start, stop, encrypted (47984) | 301.2 kB | 556.6 kB |
+| the PC | agrees on picture and sound (48010) | 8.5 kB | 2.9 kB |
+| the PC | the picture (47998) | 6.7 kB | 26.7 MB |
+| the PC | the sound (48000), which was switched off on this PC | 6.7 kB | 0 |
+| the PC | controller and control (47999) | 115.6 kB | 26.3 kB |
+| the PC | "nobody listens there any more" (ICMP), when a game ends | 108 B | 108 B |
+| everyone on the local network | "Is there a gaming PC here?" | asked by the system for the app | |
+| **anyone else** | | **nothing** | **nothing** |
+
+*The recording on the simulated iPhone Duo is still being made.*
+
+- **In the idle minutes** it asks the PC every four seconds whether it is still there, and nobody else.
+- **How the app is told apart from the rest:** a Mac and its simulators talk a lot with Apple by themselves. In the same 13 minutes the simulated iPad's own system received 237 MB and the Mac 128 MB. The Mac writes on nearly every packet which program it belongs to, and the few without could all be traced to theirs, except some that never left the Mac.
+- **The recorder works.** A web page opened in the simulator's Safari is in the same recording. No packet was missed while the app was open.
+- **What the first recordings found:** while looking for a PC, the system also asked the network's name server, on the app's behalf, whether anybody runs a domain called "local". It was only that one word. The app now asks the local network alone, and the lookup hasn't come up since.
+- **The run is marked red,** because the script that presses the buttons thought the app had been closed at the end. Its last picture shows it open, and it went on asking the PC. The script has been mended.
+- **What this doesn't cover:** a real iPad or iPhone, sound, a controller, a display on the cable, and *Wake it*, which sends one packet to the local network to wake the PC. The PC here was a Mac with ordinary Sunshine.
 
 ## DuoShine
 
