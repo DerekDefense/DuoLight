@@ -1,0 +1,55 @@
+#!/bin/bash
+# Runs on a GitHub Mac: opens and folds a simulated Duo with duoctl and photographs the app on the screen in use.
+# Read the result like any other run: tools/log.sh FOLDER RUN
+set -uo pipefail
+cd "$(dirname "$0")/.."
+say() { echo "[${SECONDS}s] $*"; }
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+app=com.derekdefense.duolight
+
+# MIT, by its own author: https://github.com/skarol/duoctl. Read before this commit was chosen; nothing newer is fetched.
+commit=c6ff3e961a9858fb061907448e702d7d1617dc4a
+git clone -q https://github.com/skarol/duoctl "$RUNNER_TEMP/duoctl" && git -C "$RUNNER_TEMP/duoctl" checkout -q $commit || exit 1
+duo() { limit 90 python3 "$RUNNER_TEMP/duoctl/skills/duoctl/scripts/duoctl" "$@" 2>&1 | tr -d '\n ' | cut -c1-400; return "${PIPESTATUS[0]}"; }
+
+id=$(xcrun simctl list devices available -j | python3 -c '
+import json, sys
+print([d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"] == "iPhone Duo"][-1])')
+export DUOCTL_UDID=$id
+xcrun simctl boot "$id" &
+xcodebuild -project DuoLight.xcodeproj -scheme DuoLight -configuration Release -destination 'generic/platform=iOS Simulator' -derivedDataPath build CODE_SIGNING_ALLOWED=NO build >build.log 2>&1 ||
+	{ grep -A6 'error: ' build.log | cut -c1-300 | head -60; exit 1; }
+say "built"
+limit 300 xcrun simctl bootstatus "$id" -b >/dev/null; say "the Duo is on"
+xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/DuoLight.app || exit 1
+
+picture() { # name, seconds to wait first
+	sleep "${2:-3}"
+	duo screenshot "$1.png"; echo
+	sips -s format jpeg -s formatOptions 80 -Z 1800 "$1.png" --out "$1.jpg" >/dev/null && base64 -i "$1.jpg" | fold -w 400 | sed "s/^/PICTURE $1 /"
+	say "picture $1: $(sips -g pixelWidth -g pixelHeight "$1.png" | awk '/pixel/ {printf "%s ", $2}')"
+}
+start() { # stage
+	limit 60 xcrun simctl terminate "$id" $app >/dev/null 2>&1
+	limit 120 xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.err" "$id" $app -stage "$1"
+	sleep 10
+}
+
+say "as it starts: $(duo state)"
+say "opening: $(duo open --duration 1 || echo ' IT DID NOT OPEN')"
+start home; picture inner-home
+start tune; picture inner-tune
+start compare; picture inner-compare 6
+
+echo "--- one game, folded and unfolded"
+say "closing: $(duo close --duration 1)"; start tune
+for step in "closed:close" "open:open" "half-book:hinge 110" "half-laptop:rotate portrait" "open-again:open" "closed-again:close"; do
+	name=${step%%:*}
+	# shellcheck disable=SC2086
+	say "$name: $(duo ${step#*:} || echo ' THIS STEP FAILED')"
+	picture "fold-$name" 4
+done
+echo "--- what the app said"; grep -E '^(FOLD|SCREEN|SAMPLE)' app.log
+crash=$(ls -t ~/Library/Logs/DiagnosticReports/DuoLight* 2>/dev/null | head -1)
+[[ -z $crash ]] || { say "it crashed"; head -c 6000 "$crash"; }
+true

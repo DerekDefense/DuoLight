@@ -1,0 +1,25 @@
+name: Fold
+
+# Opens and folds a simulated Duo and photographs its inner screen. By itself, so that it neither waits for the App workflow
+# nor is stopped by it. Runs only when its own files change.
+on:
+  push:
+    paths: ["tools/fold_on_mac.sh", ".github/workflows/fold.yml"]
+
+concurrency:
+  group: fold
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  fold:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - timeout-minutes: 45
+        run: tools/fold_on_mac.sh

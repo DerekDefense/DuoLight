@@ -25,6 +25,7 @@ final class Model {
     /// Opening and closing pass through half folded. Only a Duo that stays there is meant to be.
     func fold(to new: Hinge?) {
         folding?.cancel()
+        if Staging.isOn { print("FOLD \(new.map { "\($0)" } ?? "none")") }
         guard new == .half, hinge != .half else { hinge = new; return }
         folding = Task { try? await Task.sleep(for: .milliseconds(450)); if !Task.isCancelled { hinge = .half } }
     }

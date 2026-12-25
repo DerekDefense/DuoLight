@@ -22,6 +22,7 @@ final class SamplePlayer: @unchecked Sendable {
     }
 
     func start() {
+        if Staging.isOn { print("SAMPLE started") }
         let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
         // A simulator decodes in software and can't keep up with more.
         #if targetEnvironment(simulator)

@@ -235,6 +235,7 @@ final class Player {
         ability.pixels = Size(max(pixels.width, pixels.height), min(pixels.width, pixels.height))
         ability.hertz = hertz; ability.hdr = hdr
         if moved { applyLocal() }
+        if Staging.isOn { print("SCREEN \(screen.rawValue) \(pixels.text) at \(hertz) Hz, detail \(Int(setup.number(.megabits)))") }
         changed(after: 0.7)   // a fold passes through many sizes
     }
 
