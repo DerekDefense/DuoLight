@@ -47,8 +47,8 @@ final class Deck {
 
     private func press(_ press: Press) {
         switch press {
-        case .left: move(-1)
-        case .right: move(1)
+        case .left: if comparison != nil { move(line: line - 0.05) } else { move(-1) }
+        case .right: if comparison != nil { move(line: line + 0.05) } else { move(1) }
         case .up: turn(1)
         case .down: turn(-1)
         case .accept: if knob == nil { knob = 0 } else if case .flag = info.range { flip() }
@@ -90,7 +90,11 @@ final class Deck {
         guard let now = comparison, let i = all.firstIndex(of: now) else { compare(all.first); return }
         compare(i + 1 < all.count ? all[i + 1] : nil)
     }
-    func compare(_ what: Comparison?) { comparison = what; if what != nil { line = 0.5 }; draw() }
+    func compare(_ what: Comparison?) {
+        comparison = what
+        if what != nil { line = 0.5 } else { zoom = 1; centre = [0.5, 0.5] }
+        draw()
+    }
 
     var sides: (String, String) {
         switch comparison {
@@ -143,13 +147,20 @@ struct DeckOverlay: View {
 
     var body: some View {
         VStack(spacing: 10) {
-            TruthStrip()
             Spacer(minLength: 0)
-            Advice(deck: deck)
-            if deck.knob != nil { KnobRow(deck: deck) } else { DialRow(deck: deck) }
+            // While two versions are compared, nothing lies over them.
+            if deck.comparison == nil {
+                Group {
+                    Advice(deck: deck)
+                    if deck.knob != nil { KnobRow(deck: deck) } else { DialRow(deck: deck) }
+                }.transition(.opacity.combined(with: .offset(y: 40)))
+            }
             DeckHints(deck: deck)
         }
+        .animation(.smooth(duration: 0.3), value: deck.comparison == nil)
         .padding(.horizontal, 16).padding(.vertical, 14)
+        // In the middle of the picture, whatever side the camera is on.
+        .overlay(alignment: .top) { TruthStrip().padding(.top, 14).frame(maxWidth: .infinity).ignoresSafeArea(edges: .horizontal) }
         .background { LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
     }
 }
@@ -303,10 +314,17 @@ struct DeckHints: View {
     var body: some View {
         GlassEffectContainer(spacing: 10) {
             HStack(spacing: 10) {
-                if !deck.comparisons.isEmpty { chip(deck.comparison == nil ? "See the difference" : "Next comparison", .first, "rectangle.split.2x1") { deck.nextComparison() } }
-                if deck.isOwn { chip("Use for every game", .second, "square.stack") { deck.useEverywhere() } }
+                if !deck.comparisons.isEmpty { chip(deck.comparison == nil ? "See the difference" : "Next", .first, "rectangle.split.2x1") { deck.nextComparison() } }
+                if deck.isOwn, deck.comparison == nil { chip("Use for every game", .second, "square.stack") { deck.useEverywhere() } }
                 Spacer(minLength: 0)
-                if player.sample { chip("Leave", .back, "xmark") { player.stop() } }
+                // The dial can still be turned, up and down.
+                if deck.comparison != nil {
+                    Text(deck.info.name + "  " + deck.info.text(player.setup[deck.info.knob])).contentTransition(.numericText())
+                        .font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(.white.opacity(0.85)).padding(.horizontal, 14).frame(height: 44).glassEffect()
+                    Spacer(minLength: 0)
+                }
+                if deck.comparison != nil { chip("Dials", .back, "checkmark") { deck.compare(nil) } }
+                else if player.sample { chip("Leave", .back, "xmark") { player.stop() } }
                 else {
                     chip("Leave", nil, "chevron.left") { player.stop() }
                     chip("Done", .back, "checkmark") { deck.close() }

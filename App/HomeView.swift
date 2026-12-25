@@ -39,7 +39,7 @@ struct HomeView: View {
                             .id(games[chosen].id).transition(.opacity)
                             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 36)
                     } else { Spacer(minLength: 8) }
-                    middle(wide).padding(.bottom, wide ? 26 : 40)
+                    middle(wide, narrow: space.size.width < 480).padding(.bottom, wide ? 26 : 40)
                     if let pc, pc.paired, !games.isEmpty { shelf(pc, height: min(space.size.height * (wide ? 0.34 : 0.27), 260)) }
                 }
                 .padding(.vertical, 18)
@@ -68,7 +68,7 @@ struct HomeView: View {
                     .id(games[chosen].id)
                     .transition(.opacity)
                     .blur(radius: model.pictures[model.key(pc, games[chosen])] == nil ? 0 : 50, opaque: true)
-                    .scaleEffect(1.15)
+                    .scaleEffect(1.3)
             } else { Cover(game: Game(id: 7, name: "DuoLight"), image: nil, letters: false) }
             LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.1), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
         }
@@ -111,7 +111,7 @@ struct HomeView: View {
         switch model.answers[pc.id] { case .here: .green; case .silent: .red; default: .gray }
     }
 
-    @ViewBuilder private func middle(_ wide: Bool) -> some View {
+    @ViewBuilder private func middle(_ wide: Bool, narrow: Bool) -> some View {
         VStack(alignment: .leading, spacing: 14) {
             if let pc {
                 if case .waiting(let other, let pin) = model.pairing, other.id == pc.id { PINView(pin: pin, pc: pc) { model.stopPairing() } }
@@ -134,12 +134,12 @@ struct HomeView: View {
                     let game = games[chosen], running = model.info(pc)?.runningGame == game.id
                     VStack(alignment: .leading, spacing: 4) {
                         Text(running ? "Still running" : " ").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.75))
-                        Text(game.name).font(.system(size: wide ? 58 : 44, weight: .bold).width(.expanded)).lineLimit(2).minimumScaleFactor(0.5).contentTransition(.opacity)
+                        Text(game.name).font(.system(size: wide ? 58 : narrow ? 36 : 44, weight: .bold).width(.expanded)).lineLimit(2).minimumScaleFactor(0.5).contentTransition(.opacity)
                     }
                     HStack(spacing: 14) {
                         BigButton(running ? "Continue" : "Play", "play.fill") { start(game, on: pc) }
                         if running { SmallButton("Close it", .second) { asking = game } }
-                        if model.pads.used || !model.pads.connected.isEmpty { Hint(.first, "Try the picture") }
+                        if !narrow { Hint(.first, "Try the picture") }
                     }
                 } else { headline(pc.name, "Reading its games…"); ProgressView() }
             } else if model.networkRefused {
@@ -308,7 +308,7 @@ struct SmallButton: View {
             HStack(spacing: 8) {
                 if !model.pads.connected.isEmpty { Image(systemName: Hint.symbol(press, model.pads)) }
                 Text(title)
-            }.font(.body.weight(.medium)).padding(.horizontal, 6).padding(.vertical, 4)
+            }.font(.body.weight(.medium)).lineLimit(1).fixedSize().padding(.horizontal, 6).padding(.vertical, 4)
         }.buttonStyle(.glass).controlSize(.large)
     }
 }
@@ -323,7 +323,7 @@ struct BigButton: View {
                 Image(systemName: model.pads.connected.isEmpty ? symbol : Hint.symbol(.accept, model.pads))
                 Text(title)
             }
-            .font(.title3.weight(.semibold)).padding(.horizontal, 14).padding(.vertical, 4)
+            .font(.title3.weight(.semibold)).lineLimit(1).fixedSize().padding(.horizontal, 14).padding(.vertical, 4)
         }
         .buttonStyle(.glassProminent).controlSize(.large).tint(.white.opacity(0.92)).foregroundStyle(.black)
     }

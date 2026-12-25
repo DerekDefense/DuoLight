@@ -7,7 +7,7 @@ mkdir -p "$1"
 gh api "repos/$repo/actions/runs/$run/jobs" --jq '.jobs[]|[.id,.name,.status,.conclusion]|@tsv' | while IFS=$'\t' read -r id name status conclusion; do
 	echo "== $name: $status $conclusion"
 	[[ $status == completed && $conclusion != skipped ]] || continue
-	gh api "repos/$repo/actions/jobs/$id/logs" | cut -c30- >"$1/$id.log"
+	gh api "repos/$repo/actions/jobs/$id/logs" 2>/dev/null | cut -c30- >"$1/$id.log" || { echo "no log"; continue; }
 	sed -n '/^shell: /,/^Post job/p' "$1/$id.log" | grep -vE '^PICTURE|^shell:|^##' | cut -c1-500
 	python3 -I "$(dirname "$0")/pictures_from_log.py" "$1/$id.log" "$1"
 done
