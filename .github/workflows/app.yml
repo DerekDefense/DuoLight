@@ -31,11 +31,15 @@ jobs:
       matrix:
         include:
           - device: iPhone Duo
-            stages: home pair tune play compare table
+            stages: home tune compare
+          - device: iPhone Duo
+            stages: table pair play
           - device: iPad Pro 13-inch (M5)
             stages: home tune compare about
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - run: tools/check_on_mac.sh look "${{ matrix.device }}" ${{ matrix.stages }}
+      # Shorter than the job's own limit: a job that runs out of time loses its log, and the pictures with it.
+      - timeout-minutes: 45
+        run: tools/check_on_mac.sh look "${{ matrix.device }}" ${{ matrix.stages }}

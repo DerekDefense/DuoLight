@@ -5,6 +5,7 @@
 #   check_on_mac.sh look "DEVICE" STAGES...   photographs the app's screens on a simulator
 set -uo pipefail
 cd "$(dirname "$0")/.."
+limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # seconds, command: macOS has no `timeout`
 say() { echo "[${SECONDS}s] $*"; }
 
 build() { # destination
@@ -17,7 +18,7 @@ build() { # destination
 }
 
 picture() { # simulator, display, name
-	xcrun simctl io "$1" screenshot --display="$2" "$3.png" >/dev/null 2>&1 || { say "no picture of $3"; return; }
+	limit 60 xcrun simctl io "$1" screenshot --display="$2" "$3.png" >/dev/null 2>&1 || { say "no picture of $3"; return; }
 	sips -s format jpeg -s formatOptions 75 -Z 1800 "$3.png" --out "$3.jpg" >/dev/null
 	base64 -i "$3.jpg" | fold -w 400 | sed "s/^/PICTURE $3 /"
 	say "picture $3"
@@ -43,13 +44,14 @@ say "screens: $(echo $screens)"
 if [[ $device == *Duo* ]]; then
 	open -a Simulator --args -CurrentDeviceUDID "$id"; sleep 12
 	echo "--- the simulator's menus"
-	for menu in Device I/O Features; do osascript -e "tell application \"System Events\" to tell process \"Simulator\" to get name of menu items of menu \"$menu\" of menu bar 1" 2>&1 | cut -c1-900; done
+	for menu in Device I/O Features; do limit 8 osascript -e "tell application \"System Events\" to tell process \"Simulator\" to get name of menu items of menu \"$menu\" of menu bar 1" 2>&1 | cut -c1-900; done
 fi
 short=$(tr -dc 'A-Za-z' <<<"$device")
 for stage in "$@"; do
-	xcrun simctl terminate "$id" com.derekdefense.duolight >/dev/null 2>&1
-	xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.err" "$id" com.derekdefense.duolight -stage "$stage" || { say "couldn't open $stage"; continue; }
+	limit 60 xcrun simctl terminate "$id" com.derekdefense.duolight >/dev/null 2>&1
+	limit 120 xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.err" "$id" com.derekdefense.duolight -stage "$stage" || { say "couldn't open $stage"; continue; }
 	[[ $stage == checks ]] && sleep 45 || sleep 12
+	say "opened $stage"
 	n=1; for s in $screens; do picture "$id" "$s" "$short-$stage-$n"; n=$((n + 1)); done
 	grep -E 'CHECK|Fatal|error' app.log app.err | cut -c1-300 | head -20
 done
