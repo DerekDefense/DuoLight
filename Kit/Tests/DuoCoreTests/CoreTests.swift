@@ -94,6 +94,9 @@ final class CoreTests: XCTestCase {
         let text = log.report(facts: [("PC", "Tower at 10.0.0.2"), ("Picture", "2670 × 1878, 120.0 fps, 14.2 ms")])
         for secret in ["192.168", "fe80", "Tower", "tower", "00112233", "-1234", "aa:bb", "MIIE", "10.0.0.2"] { XCTAssertFalse(text.contains(secret), secret) }
         for kept in ["2670x1878x120", "120.0 fps", "14.2 ms"] { XCTAssertTrue(text.contains(kept), kept) }
+        // Colour formats look like short addresses, and aren't
+        XCTAssertEqual(Log.clean("HEVC 4:4:4 yes, 4:2:0 no", []), "HEVC 4:4:4 yes, 4:2:0 no")
+        XCTAssertEqual(Log.clean("at 4:4:4:1::9 now", []), "at [address] now")
     }
 
     func testTriggerEffects() {

@@ -14,7 +14,7 @@ w=/tmp/duolight-walk t=$PWD/traffic; rm -rf $w; mkdir -p $w "$t"
 part() { printf '%s\t%s\n' "$(perl -MTime::HiRes=time -e 'printf "%.3f", time')" "$1" >>$w/parts; say "PART $1"; }
 
 # --- the test PC
-# Its display must not fall asleep: Sunshine on a Mac waits for the first picture without end.
+# Its tray icon stays off: Sunshine ended when it wanted to announce a pairing there. Its display must not fall asleep: Sunshine on a Mac waits for the first picture without end.
 sudo pmset -a displaysleep 0 sleep 0 2>/dev/null; defaults -currentHost write com.apple.screensaver idleTime 0; caffeinate -disu -t 7200 & awake=$!
 sunshine=v2026.516.143833 sum=ab31ad716117b913c6aab104268e820595c0baf89b319fd3b75d34c9ae8ddd1e
 if [[ -n $dmg ]]; then cp "$dmg" pc.dmg; else curl -fsSL -o pc.dmg "https://github.com/LizardByte/Sunshine/releases/download/$sunshine/Sunshine-macOS-arm64.dmg" && echo "$sum  pc.dmg" | shasum -a 256 -c || exit 1; fi
@@ -22,7 +22,7 @@ if [[ -n $dmg ]]; then cp "$dmg" pc.dmg; else curl -fsSL -o pc.dmg "https://gith
 yes 2>/dev/null | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint /tmp/pc-image pc.dmg >/dev/null 2>&1; [[ -d /tmp/pc-image/Sunshine.app ]] || { echo "The PC's image doesn't open"; exit 1; }
 cp -R /tmp/pc-image/Sunshine.app /tmp/Sunshine.app && hdiutil detach /tmp/pc-image >/dev/null
 xattr -cr /tmp/Sunshine.app; [[ -z $dmg ]] || codesign --force --deep -s - /tmp/Sunshine.app; mkdir -p /tmp/pc
-printf '%s\n' 'sunshine_name = Test PC' 'encoder = software' 'upnp = disabled' 'origin_web_ui_allowed = pc' 'min_log_level = 1' 'file_state = /tmp/pc/state.json' 'credentials_file = /tmp/pc/state.json' 'log_path = /tmp/pc/sunshine.log' >/tmp/pc/sunshine.conf
+printf '%s\n' 'sunshine_name = Test PC' 'encoder = software' 'upnp = disabled' 'system_tray = disabled' 'origin_web_ui_allowed = pc' 'min_log_level = 1' 'file_state = /tmp/pc/state.json' 'credentials_file = /tmp/pc/state.json' 'log_path = /tmp/pc/sunshine.log' >/tmp/pc/sunshine.conf
 pc=$(ls /tmp/Sunshine.app/Contents/MacOS/* | head -1)
 "$pc" /tmp/pc/sunshine.conf --creds trial trial >/tmp/pc/creds.log 2>&1
 # Something that moves on its screen

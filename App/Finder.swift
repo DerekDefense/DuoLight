@@ -1,47 +1,103 @@
+import dnssd
 import DuoCore
 import Foundation
 import Security
 
 /// Looks for PCs on the network. Sunshine announces itself.
-final class Finder: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
-    private var browser: NetServiceBrowser?
-    private var resolving: [NetService] = []
-    private let found: (String, UInt16) -> Void
+///
+/// Everything here is asked of the local network only. With the simpler NetService the system also asks the network's name
+/// server, as part of every such search, whether anybody runs a domain called "local" (seen in a recording, tools/traffic).
+final class Finder {
+    private static let here = DNSServiceFlags(kDNSServiceFlagsForceMulticast)
+    private var browser: DNSServiceRef?
+    private var asking: [ObjectIdentifier: Asking] = [:]
+    fileprivate let found: (String, UInt16) -> Void
     private let refused: () -> Void
 
     init(found: @escaping (String, UInt16) -> Void, refused: @escaping () -> Void) { self.found = found; self.refused = refused }
+    deinit { stop() }
 
     func start() {
         stop()
-        let browser = NetServiceBrowser()
-        browser.delegate = self
-        browser.searchForServices(ofType: "_nvstream._tcp", inDomain: "local.")
-        self.browser = browser
+        var ref: DNSServiceRef?
+        let status = DNSServiceBrowse(&ref, Self.here, 0, "_nvstream._tcp", "local.", { _, flags, interface, error, name, type, domain, context in
+            let finder = Unmanaged<Finder>.fromOpaque(context!).takeUnretainedValue()
+            // What the system says when the owner said no to the local network.
+            if error == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) { finder.refused() }
+            guard error == 0, flags & DNSServiceFlags(kDNSServiceFlagsAdd) != 0, let name, let type, let domain else { return }
+            finder.ask(Asking(finder, interface), name, type, domain)
+        }, Unmanaged.passUnretained(self).toOpaque())
+        if status == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) { refused() }
+        guard status == 0, let ref else { return }
+        browser = ref
+        DNSServiceSetDispatchQueue(ref, .main)
     }
-    func stop() { browser?.stop(); browser = nil; resolving.forEach { $0.stop() }; resolving = [] }
+    func stop() {
+        asking.values.forEach { $0.end() }
+        asking = [:]
+        if let browser { DNSServiceRefDeallocate(browser) }
+        browser = nil
+    }
 
-    func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
-        service.delegate = self
-        resolving.append(service)
-        service.resolve(withTimeout: 5)
+    /// First the PC's own name and port, then its address.
+    private func ask(_ one: Asking, _ name: UnsafePointer<CChar>, _ type: UnsafePointer<CChar>, _ domain: UnsafePointer<CChar>) {
+        asking[ObjectIdentifier(one)] = one
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self, weak one] in if let one { self?.done(one) } }
+        var ref: DNSServiceRef?
+        let status = DNSServiceResolve(&ref, Self.here, one.interface, name, type, domain, { _, _, _, error, _, host, port, _, _, context in
+            let one = Unmanaged<Asking>.fromOpaque(context!).takeUnretainedValue()
+            guard error == 0, let host, one.port == nil else { return }
+            one.port = UInt16(bigEndian: port)
+            one.lookUp(host, Finder.here)
+        }, one.pointer)
+        if status == 0, let ref { one.keep(ref) } else { done(one) }
     }
-    func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch error: [String: NSNumber]) {
-        // -72008 is what the system says when the owner said no to the local network.
-        if error[NetService.errorCode]?.intValue == -72008 { refused() }
+    fileprivate func done(_ one: Asking) {
+        one.end()
+        asking[ObjectIdentifier(one)] = nil
     }
-    func netServiceDidResolveAddress(_ service: NetService) {
-        var best: String?
-        for data in service.addresses ?? [] {
+}
+
+/// One PC that was heard of and whose address isn't known yet.
+private final class Asking {
+    private weak var finder: Finder?
+    let interface: UInt32
+    var port: UInt16?
+    private var refs: [DNSServiceRef] = [], second: String?
+    var pointer: UnsafeMutableRawPointer { Unmanaged.passUnretained(self).toOpaque() }
+
+    init(_ finder: Finder, _ interface: UInt32) { self.finder = finder; self.interface = interface }
+    func keep(_ ref: DNSServiceRef) { refs.append(ref); DNSServiceSetDispatchQueue(ref, .main) }
+    func end() { refs.forEach { DNSServiceRefDeallocate($0) }; refs = [] }
+
+    func lookUp(_ host: UnsafePointer<CChar>, _ flags: DNSServiceFlags) {
+        var ref: DNSServiceRef?
+        let status = DNSServiceGetAddrInfo(&ref, flags, interface, DNSServiceProtocol(kDNSServiceProtocol_IPv4 | kDNSServiceProtocol_IPv6), host, { _, flags, _, error, _, address, _, context in
+            guard error == 0, flags & DNSServiceFlags(kDNSServiceFlagsAdd) != 0, let address else { return }
             var text = [CChar](repeating: 0, count: Int(NI_MAXHOST))
-            let status = data.withUnsafeBytes { getnameinfo($0.bindMemory(to: sockaddr.self).baseAddress, socklen_t(data.count), &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) }
-            guard status == 0 else { continue }
-            let address = String(cString: text)
-            if !address.contains(":") { best = address; break }
-            if best == nil, !address.hasPrefix("fe80") { best = address }
+            let size = socklen_t(address.pointee.sa_family == sa_family_t(AF_INET) ? MemoryLayout<sockaddr_in>.size : MemoryLayout<sockaddr_in6>.size)
+            guard getnameinfo(address, size, &text, socklen_t(text.count), nil, 0, NI_NUMERICHOST) == 0 else { return }
+            Unmanaged<Asking>.fromOpaque(context!).takeUnretainedValue().heard(String(cString: text))
+        }, pointer)
+        if status == 0, let ref { keep(ref) }
+    }
+
+    /// The short kind of address if there is one. Another only if none comes within a second.
+    private func heard(_ address: String) {
+        if !address.contains(":") { tell(address) }
+        else if second == nil, !address.hasPrefix("fe80") {
+            second = address
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in if let self, !self.refs.isEmpty { self.tell(address) } }
         }
-        if let best { found(best, UInt16(service.port)) }
-        service.stop()
-        resolving.removeAll { $0 === service }
+    }
+    private func tell(_ address: String) {
+        guard let finder, let port else { return }
+        // Not from within the answer itself, which still belongs to what is being ended.
+        DispatchQueue.main.async { [self] in
+            guard !refs.isEmpty else { return }
+            finder.done(self)
+            finder.found(address, port)
+        }
     }
 }
 

@@ -262,7 +262,7 @@ duo_response duo_request(const char *host, uint16_t port, const char *target, co
         }
         if (body && !chunked && wanted != SIZE_MAX && have - body >= wanted) { have = body + wanted; break; }
         if (!got) {
-            if (!body || (wanted != SIZE_MAX && have - body < wanted)) { w.error = DUO_HTTP_BROKEN; goto done; }
+            if (!body || (wanted != SIZE_MAX && have - body < wanted)) { w.error = DUO_HTTP_BROKEN; errno = ECONNRESET; goto done; } // closed without a whole answer
             break;
         }
     }
