@@ -16,8 +16,9 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 | HDR out of Gaming Mode through DuoShine's own patched Gamescope, 10-bit PQ, colours measured | container, as PyroWave, with an SDR program as the game |
 | PyroWave from PC to engine, 4:4:4 10-bit | container |
 | Settings, dials, notes, header reading, frame pacing, report scrubbing, what is tried next when a stream fails, leaving while a PC is silent, sound channels that stay together | `swift test` in `Kit/` |
-| `duoshine screen` with SteamOS's own session files under a real systemd: on, off, a Gamescope that hangs, breaks or keeps ending, Desktop Mode | container, `scripts/duoshine/try_session.sh` in DuoShine; Gamescope, Steam and the login screen are stand-ins |
+| `duoshine screen` with SteamOS's own session files under a real systemd: on, off, a Gamescope that hangs, breaks or keeps ending, Desktop Mode | container and GitHub, `scripts/duoshine/try_session.sh` in DuoShine; Gamescope, Steam and the login screen are stand-ins |
 | The published DuoShine package on the newest Arch Linux with a real Gamescope 3.17.4: pairs, plays, changes size in the middle, puts everything back | GitHub, on every change to DuoShine |
+| Mouse, click and a PlayStation 5 controller from `duo-probe` arrive in a game inside DuoShine's own Gamescope | GitHub, on every change to DuoShine, with real virtual devices |
 | The app builds for real devices, release configuration | GitHub's Macs |
 | One game on a simulated Duo that is really folded: closed, opened, half folded, opened, closed. It never starts over, and each screen gets its own size and setup | simulator, unfolded with duoctl (`tools/fold_on_mac.sh`), pictures and the app's own words |
 | The app on the iPad Pro simulator: home, the sample scene (HEVC 4:4:4 10-bit HDR), the dials, the split line, the speed check | simulator, looked at in pictures |
@@ -49,7 +50,7 @@ Another agent read both repositories. What it found, and how each fix was checke
 | --- | --- | --- |
 | SteamOS refuses a restart of Gaming Mode's service, and ends a silent Gamescope after 5 s | the login ends and SteamOS logs in again; every start is a trial of a minute | `try_session.sh` |
 | Steam is set up afresh after three sessions under a minute | none is ended sooner | `try_session.sh` |
-| The first game was asked for at a stand-in's size | it waits for the screen | the `ASKING` line of `-stage first` on the simulator |
+| The first game was asked for at a stand-in's size | it waits for the screen | the `ASKING` line of `-stage first` on the simulator: once, at 2034 × 1398 |
 | No picture meant giving up PyroWave, 4:4:4 and HDR for good, also when only the network failed | `Rescue`: one thing at a time, only for a picture that never came, and the dial says so | `RescueTests` |
 | Leaving while the PC was silent took up to a minute | broken off at once | `RescueTests`, against a PC that takes the call and says nothing |
 | Frames that arrive and are never decoded went unnoticed | `Vigil` notices after 4 s | `RescueTests` |
@@ -58,6 +59,7 @@ Another agent read both repositories. What it found, and how each fix was checke
 | A controller that comes back had no settings | gets them | compiled |
 | A Keychain that doesn't answer led to a new key, and pairing again | only when there is none | compiled |
 | DuoShine killed while playing left Steam at the phone's size | sizes are kept on Gamescope's display and given back at the next start | container, real Gamescope |
+| Gamescope can end when a capture closes at the wrong moment (found on the way) | paused first, fewer captures, and a lock in our own Gamescope | container, with the moment stretched: 10 of 120 before, 0 of 120 after |
 | No mouse on DuoShine's own screen | its Gamescope takes them through the login session | GitHub, `try_gamescope.sh` |
 
 ## Tried and dropped

@@ -16,7 +16,7 @@ struct PlayView: View {
         Group {
             if model.bigDisplay { LowerDeck(deck: deck).ignoresSafeArea(.keyboard) }
             else if Staging.onTable {
-                // A simulator can't be unfolded, so this is the inner screen's own size, drawn smaller.
+                // For a picture from a folded simulator: the inner screen's own size, drawn smaller.
                 GeometryReader { space in
                     Folded { stage(.table) } lower: { LowerDeck(deck: deck) }.frame(width: 669, height: 951)
                         .scaleEffect(min(space.size.width / 669, space.size.height / 951)).position(x: space.size.width / 2, y: space.size.height / 2)
