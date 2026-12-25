@@ -267,7 +267,7 @@ struct PINView: View {
                     Text(String(digit)).font(.system(size: 54, weight: .bold).width(.expanded)).frame(width: 76, height: 92).glassEffect(.regular, in: .rect(cornerRadius: 20))
                 }
             }
-            Text("With DuoShine in Gaming Mode: Quick Access, then DuoShine. Otherwise open https://localhost:47990 on the PC and choose PIN.").font(.body).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: "With DuoShine in Gaming Mode: Quick Access, then DuoShine. Otherwise open https://localhost:47990 on the PC and choose PIN.").font(.body).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
             SmallButton("Cancel", .back, action: stop)
         }
     }
