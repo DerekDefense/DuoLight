@@ -297,6 +297,7 @@ struct DialFace: View {
 /// What to look for, and beside it the figure that this dial moves.
 struct Advice: View {
     let deck: Deck
+    var wide = false
     @Environment(Player.self) private var player
     var body: some View {
         let info = deck.info, note = player.why(info.knob)
@@ -318,7 +319,7 @@ struct Advice: View {
                 }.fixedSize()
             }
         }
-        .foregroundStyle(.white).padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: 760, alignment: .leading)
+        .foregroundStyle(.white).padding(.horizontal, 20).padding(.vertical, 12).frame(maxWidth: wide ? .infinity : 760, alignment: .leading)
         .glassEffect(.regular, in: .rect(cornerRadius: 24))
     }
     private func isLocal(_ info: KnobInfo) -> Bool { if case .atOnce = info.effect { true } else { false } }
@@ -342,6 +343,7 @@ struct Advice: View {
 
 struct DeckHints: View {
     let deck: Deck
+    var wide = false
     @Environment(Player.self) private var player
     @Environment(Model.self) private var model
     var body: some View {
@@ -351,7 +353,7 @@ struct DeckHints: View {
                 VStack(alignment: .leading, spacing: 10) { HStack(spacing: 10) { doing }; HStack(spacing: 10) { Spacer(minLength: 0); leaving } }
             }
         }
-        .frame(maxWidth: 760)
+        .frame(maxWidth: wide ? .infinity : 760)
     }
     @ViewBuilder private var doing: some View {
         if !deck.comparisons.isEmpty { chip(deck.comparison == nil ? "See the difference" : "Next", .first, "rectangle.split.2x1") { deck.nextComparison() } }
@@ -431,11 +433,13 @@ struct LowerDeck: View {
             case .tune:
                 TruthStrip()
                 if model.bigDisplay { Breakdown() }
-                Spacer(minLength: 0)
-                Advice(deck: deck)
+                // With room to spare, a part of the game stays in view while you turn the dials.
+                let roomy = size.height > 780
+                if roomy { LensPad() } else { Spacer(minLength: 0) }
+                Advice(deck: deck, wide: large)
                 if deck.knob != nil { KnobRow(deck: deck, large: large) } else { DialRow(deck: deck, large: large, rows: rows) }
-                Spacer(minLength: 0)
-                DeckHints(deck: deck)
+                if !roomy { Spacer(minLength: 0) }
+                DeckHints(deck: deck, wide: large)
             case .lens: LensPad()
             case .touch: TouchPad()
             }
@@ -465,7 +469,7 @@ struct Breakdown: View {
                 Text(String(format: "%.1f ms in all", f.total)).fontWeight(.semibold)
             }.font(.caption.monospacedDigit()).foregroundStyle(.white.opacity(0.85))
         }
-        .frame(maxWidth: 760)
+        .frame(maxWidth: .infinity)
     }
 }
 

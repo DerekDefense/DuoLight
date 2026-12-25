@@ -14,7 +14,11 @@ struct PlayView: View {
 
     var body: some View {
         Group {
-            if model.bigDisplay { LowerDeck(deck: deck).ignoresSafeArea(.keyboard) }
+            if model.bigDisplay {
+                LowerDeck(deck: deck).ignoresSafeArea(.keyboard)
+                    // For a picture without a display: somewhere the game is really shown, or the lens has nothing to look at.
+                    .background { if Staging.name == "display" { GameOnScreen(screen: .display).frame(width: 120, height: 84) } }
+            }
             else if Staging.onTable {
                 // For a picture from a folded simulator: the inner screen's own size, drawn smaller.
                 GeometryReader { space in
