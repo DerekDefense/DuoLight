@@ -14,7 +14,7 @@ It works with ordinary [Sunshine](https://github.com/LizardByte/Sunshine). With 
 
 **You need** an iPhone Duo or iPad Pro with iOS 27.1 or later, a Mac with Xcode to put DuoLight on it, and a PC with Sunshine or DuoShine on the same network.
 
-1. **With [DuoLoader](https://github.com/DerekDefense/DuoLoader)** (once version 1.0.0 is under [Releases](https://github.com/DerekDefense/DuoLight/releases)): connect the device to the Mac, paste `https://github.com/DerekDefense/DuoLight` into DuoLoader, choose the device, press **Install**. New versions then show up in its menu.
+1. **With [DuoLoader](https://github.com/DerekDefense/DuoLoader):** connect the device to the Mac, paste `https://github.com/DerekDefense/DuoLight` into DuoLoader, choose the device, press **Install**. New versions then show up in its menu.
    **Or from the source,** with Xcode 27.1: `git clone https://github.com/DerekDefense/DuoLight`, open `DuoLight.xcodeproj`, choose your team under *DuoLight, Signing & Capabilities*, choose the device at the top, press ▶.
 2. The first time with a free Apple account, allow it on the device under *Settings, General, VPN & Device Management*.
 3. Open DuoLight and let it use the local network. Your PC appears by itself. If it doesn't, **Add a PC** takes its address.

@@ -54,7 +54,7 @@ HDR and 120 Hz on a real screen, decoding speed on real devices, controllers and
 
 - `App/`: the app. `Model.swift` holds the state and the `-stage` switches used for screenshots, `Player.swift` runs a stream, `GameView.swift` and `Shaders.metal` draw it, `Deck.swift` is the tuning.
 - `Kit/`: `DuoCore` is everything that doesn't need Apple, and builds on Linux. `CEngine` is Moonlight's engine, `PyroWave` its Metal version, `duo-probe` a client without a screen for testing.
-- **Releases:** *Actions, Release, Run workflow* builds an unsigned `DuoLight.ipa` (`tools/make_ipa.sh`), signs where it came from, and publishes it under a new number. DuoLoader reads it from there. Publishing needs the owner's yes.
+- **Releases:** *Actions, Release, Run workflow* builds an unsigned `DuoLight.ipa` (`tools/make_ipa.sh`), signs where it came from, and publishes it under a new number. DuoLoader reads it from there. **1.0.0 is out** (run 51829162509, built from 3eb4575); nobody has installed it on a real device yet. Publishing needs the owner's yes.
 - `tools/`: see the top of each file. `tools/log.sh FOLDER` fetches the last Mac run's log and pictures.
 
 ```bash

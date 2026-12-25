@@ -12,7 +12,7 @@ Have ready: the iPhone Duo, the iPad, a controller, the SteamOS PC with a game t
 2. Paste `https://github.com/DerekDefense/DuoLight`, choose both devices, press **Install**.
 3. The first time with a free Apple account, allow it on each device under *Settings, General, VPN & Device Management*.
 
-DuoLoader needs a version under [Releases](https://github.com/DerekDefense/DuoLight/releases). Until 1.0.0 is there, or without DuoLoader, the README has the way with Xcode alone.
+Without DuoLoader, the README has the way with Xcode alone.
 
 ## A. Without a PC (4 minutes)
 
