@@ -202,13 +202,16 @@ public struct PCClient: Sendable {
     /// Waits for the PIN to be typed on the PC, then returns the PC with its certificate.
     public func pair(pin: String, info: PCInfo, deviceName: String, stopper: Stopper) throws(PCError) -> PC {
         var config = PAIRING_CONFIG()
-        let strings = [pin, identity.certificate, identity.key, deviceName, info.version].map { strdup($0)! }
+        // A number of its own for every try. The PC keeps a try that was broken off for five minutes, and a second with the same number is turned away.
+        let number = (0..<4).map { _ in String(UInt32.random(in: 0x1000_0000 ... .max), radix: 16, uppercase: true) }.joined()
+        let strings = [pin, identity.certificate, identity.key, deviceName, info.version, number].map { strdup($0)! }
         defer { strings.forEach { free($0) } }
         config.pin = UnsafePointer(strings[0])
         config.clientCertPem = UnsafePointer(strings[1])
         config.clientKeyPem = UnsafePointer(strings[2])
         config.clientDeviceName = UnsafePointer(strings[3])
         config.appVersion = UnsafePointer(strings[4])
+        config.uniqueId = UnsafePointer(strings[5])
         guard let context = LiAllocatePairingContext(&config) else { throw .confused("couldn't prepare pairing") }
         defer { LiFreePairingContext(context) }
 
@@ -217,6 +220,10 @@ public struct PCClient: Sendable {
         var last: Data?
         var certificate: String?
         var failure: PCError?
+        // However it ends without success, the PC is told, so that it doesn't go on waiting or showing a device that isn't asking any more.
+        // The last step out of turn does that; the engine's /unpair is something Sunshine doesn't know.
+        var done = false
+        defer { if !done { _ = try? secure.request("/pair?uniqueid=\(number)&clientpairingsecret=00", pinned: nil, timeout: 2000) } }
         while true {
             var next: PHTTP_REQUEST_DATA?
             let status = last.map { data in data.withUnsafeBytes { LiNextPairingStep(context, &next, $0.bindMemory(to: UInt8.self).baseAddress, data.count) } }
@@ -226,6 +233,7 @@ public struct PCClient: Sendable {
                 guard let certificate else { throw .confused("no certificate") }
                 var paired = pc
                 paired.certificate = certificate
+                done = true
                 return paired
             case LI_PS_SEND_REQ: break
             case LI_PS_INCORRECT_PIN: throw .wrongPIN
