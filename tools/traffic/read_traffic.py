@@ -74,7 +74,7 @@ for line in lines("packets"):
     p.way = "out" if re.search(r"\bout\b", about) else "in"
     size = re.search(r"length (\d+)", m[6]) or re.search(r"\((\d+)\)$", m[6])
     p.size, p.what = int(size[1]) if size else 0, m[6]
-    p.proto = "TCP" if m[6].startswith("Flags") else "UDP" if p.dport else m[6].split(",")[0][:12]
+    p.proto = "TCP" if m[6].startswith("Flags") else "UDP" if p.dport else m[6].split(",")[0].split(" ")[0]
     packets.append(p)
 
 # Now and then a packet has no owner written on it, such as the last ones of a closed connection. Its two ends tell.
@@ -82,10 +82,29 @@ ends = {}
 for p in packets:
     if p.name and p.sport:
         ends[(p.proto, p.source, p.sport, p.target, p.dport, p.way)] = (p.name, p.pid)
+# A complaint such as "udp port 51665 unreachable" answers a packet of some connection, and names this Mac's port in it.
+by_port = {}
+for p in packets:
+    if p.name and p.sport:
+        remote, local = (p.target, p.sport) if p.way == "out" else (p.source, p.dport)
+        by_port[(p.proto, local, remote)] = (p.name, p.pid)
+COMPLAINT = re.compile(r"^ICMP6?,? .*?(udp|tcp) port (\d+) unreachable")
+
+
+def complained_about(p: Packet) -> tuple[str, str] | None:
+    m = COMPLAINT.match(p.what)
+    if not m:
+        return None
+    if p.way == "out":  # this Mac turned something down that came for its own port
+        return by_port.get((m[1].upper(), int(m[2]), p.target))
+    # the other side turned down what was sent to its port
+    return next((ends[k] for k in ends if k[0] == m[1].upper() and k[3] == p.source and k[4] == int(m[2]) and k[5] == "out"), None)
+
+
 borrowed = 0
 for p in packets:
     if not p.name:
-        known = ends.get((p.proto, p.source, p.sport, p.target, p.dport, p.way)) or ends.get((p.proto, p.target, p.dport, p.source, p.sport, "in" if p.way == "out" else "out"))
+        known = ends.get((p.proto, p.source, p.sport, p.target, p.dport, p.way)) or ends.get((p.proto, p.target, p.dport, p.source, p.sport, "in" if p.way == "out" else "out")) or (complained_about(p) if p.proto.startswith("ICMP") else None)
         if known:
             p.name, p.pid = known
             borrowed += 1
@@ -136,7 +155,7 @@ for p in packets:
     flow["addresses"].add(remote)
     if part(p.time) not in flow["parts"]:
         flow["parts"].append(part(p.time))
-    fine = remote in own and port in PC_PORTS or port == 5353 and is_group(remote)
+    fine = remote in own and (port in PC_PORTS or p.proto.startswith("ICMP")) or port == 5353 and is_group(remote)
     if not fine:
         text = f"DuoLight{' (through ' + p.name + ')' if who != 'DuoLight' else ''} reached for {remote}, {p.proto} port {port}, during \"{part(p.time)}\""
         if text not in problems:
@@ -160,6 +179,15 @@ for p in packets:
     if p.dport in (53, 5353) and p.way == "out":
         for t, name in re.findall(r"\b([A-Z]{1,6})(?: \(Q[MU]\))?\? (\S+?)\.?(?= |,|$|\()", p.what):
             queries["the network's name server" if p.dport == 53 else "everyone on the local network"][(name.rstrip("."), t, p.for_name or p.name)] += 1
+
+# --- which name belongs to an address, and who asked for it
+questions, looked_up = {}, {}
+for p in packets:
+    if p.dport == 53 and (m := re.match(r"(\d+)\S* .*?\b(?:A|AAAA|HTTPS)\? (\S+?)\.? ", p.what)):
+        questions[(m[1], p.sport)] = (m[2], p.for_name or p.name)
+    elif p.sport == 53 and (m := re.match(r"(\d+)\S* ", p.what)) and (m[1], p.dport) in questions:
+        for a in re.findall(r"\bA{1,4} ([0-9a-f.:]+)", p.what):
+            looked_up[a] = questions[(m[1], p.dport)]
 
 # --- the proof that the recorder records
 # (Safari's networking asks for example.com's address, gets it, and then talks to that address.)
@@ -193,11 +221,11 @@ elif missed_with_app:
 
 # --- say it
 USES = {47989: "asks what the PC is, and pairs", 47984: "the same after pairing, encrypted: games, start, stop", 48010: "agrees on picture and sound", 47998: "picture", 48000: "sound", 47999: "controller and control",
-        48002: "microphone (unused)", 5353: "\"Is there a gaming PC here?\""}
+        48002: "microphone (unused)", 0: "\"nobody listens there any more\", when a game ends", 5353: "\"Is there a gaming PC here?\""}
 minutes = (parts[-1][0] - parts[0][0]) / 60 if parts else 0
 out = [f"## DuoLight on the simulated {device}: whom did it talk to?", "",
        "**Only the test PC and the search on the local network.**" if not problems else "**This recording doesn't pass:**\n\n" + "\n".join(f"- {p}" for p in problems), "",
-       f"Everything the whole Mac sent and received was recorded for {minutes:.0f} minutes, {len(packets):,} packets, each with the program it belongs to. The test PC ran ordinary Sunshine. DuoLight's own:", "",
+       f"Everything the whole Mac sent and received was recorded for {minutes:.0f} minutes, {len(packets):,} packets, with the program each belongs to wherever the system says it. The test PC ran ordinary Sunshine. DuoLight's own:", "",
        "| With whom | For what | Port | Sent | Received | When |", "| --- | --- | --- | --- | --- | --- |"]
 for (where, proto, port, via), f in sorted(flows.items(), key=lambda x: (x[0][0], x[0][2])):
     use = USES.get(port, "?") if where.startswith("the ") else "?"
@@ -224,6 +252,25 @@ for who, o in sorted(others.items()):
     out.append(f"| {who} | {few(o['programs'], 8)} | {few(o['places'], 6)} | {amount(o['out'])} | {amount(o['back'])} |")
 out += ["", f"The recorder works: the page opened in the simulator's Safari, example.com, is in it ({len(proof)} packets sent by {few(collections.Counter(p.name for p in proof), 3)} to port 443 of {few(collections.Counter(p.target for p in proof), 3)})." if proof else "",
         f"Packets the recorder missed while the app was open: {missed_with_app:,}{'' if last == missed_with_app else f'; at other times: {last - missed_with_app:,}'}. Packets without an owner written on them: {borrowed + no_owner}, of which {borrowed} belong to a connection whose owner is known."]
+# Nothing stays unexplained: packets to or from elsewhere whose program isn't known, one line for each address
+unknown = collections.defaultdict(lambda: dict(n=0, what=collections.Counter(), parts=[]))
+for p in packets:
+    remote = p.target if p.way == "out" else p.source
+    if not p.name and remote not in own and not is_group(remote):
+        u = unknown[remote]
+        u["n"] += 1
+        u["what"][re.sub(r", length \d+.*", "", p.what)[:70]] += 1
+        if part(p.time) not in u["parts"]:
+            u["parts"].append(part(p.time))
+if unknown:
+    out += ["", f"Packets from or to elsewhere whose program isn't written down and can't be worked out: {sum(u['n'] for u in unknown.values())}. The address itself tells more:", "",
+            "| Address | Looked up as | By | Packets | What | When |", "| --- | --- | --- | --- | --- | --- |"]
+    for address, u in sorted(unknown.items(), key=lambda x: -x[1]["n"]):
+        name, by = looked_up.get(address, ("never looked up here", "-"))
+        others_there = {q.name for q in packets if q.name and address in (q.source, q.target)}
+        out.append(f"| {address} | {name} | {by} | {u['n']} | {u['what'].most_common(1)[0][0]} | {', '.join(u['parts'])}{'; also used by ' + ', '.join(sorted(others_there)) if others_there else ''} |")
+else:
+    out += ["", "Every packet from or to elsewhere belongs to a known program."]
 text = "\n".join(out)
 print(text)
 (folder / "summary.md").write_text(text + "\n")
