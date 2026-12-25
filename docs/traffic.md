@@ -18,19 +18,13 @@ Recorded on GitHub's machines. Everything the whole computer sent and received w
 | everyone on the local network | "Is there a gaming PC here?" | asked by the system for the app | |
 | **anyone else** | | **nothing** | **nothing** |
 
-### On the iPhone Duo: a part of it only
+### On the iPhone Duo: all but the last minutes
 
-There is no complete recording on the Duo. The best one ([run 51804380053](https://github.com/DerekDefense/DuoLight/actions/runs/51804380053), with the same app code as on the iPad) broke off in the middle, because the test PC hung when the first dial was turned. After that GitHub had no Mac free in three tries, and it was left at that.
+**From the first start to leaving the game it talked only to the PC.** Recorded on 25 December 2026 ([run 51844757509](https://github.com/DerekDefense/DuoLight/actions/runs/51844757509), DuoLight d6f2d27, which is 1.0.1 but for the words on one button) on the simulated iPhone Duo with iOS 27.1: first start, finding the PC, pairing, a game, all six dials, opening, half folding and closing it while the game ran, leaving, the report. The recorder missed no packet, 85.7 MB of picture came from the PC, and the only 3 packets from elsewhere without a program's name are from before the app was opened, to a name of Apple's that the Mac's own `cloudtelemetryd` had looked up.
 
-| In it | Not in it |
-| --- | --- |
-| first start, finding the PC, pairing, about two minutes of a game, turning *Detail* | the other five dials with a game running |
-| opening, half folding and closing the Duo, but only after the game had been lost | folding while a game runs |
-| the report, half a minute in the background and back, five idle minutes, in which it went on asking for the PC | a PC that answers during those |
+The run is marked red, because the script that presses the buttons didn't find the way back out of the report. So half a minute in the background and five idle minutes are missing here. An older recording has them ([run 51804380053](https://github.com/DerekDefense/DuoLight/actions/runs/51804380053)): DuoLight went on asking for the PC and talked to nobody else. That one missed about 4 packets in 100, and four short replies went from the Mac to an address nobody could place (54.69.185.163), without a program's name on them and with nothing that ties them to DuoLight.
 
-What was recorded of DuoLight went only to the PC (12.7 MB of picture came back), and the system asked the network's name server nothing on its behalf. Two things keep it from being proof: the recorder missed 20,448 packets, about 4 in 100, and nobody wrote down when; and four short replies went from the Mac to an address that is neither Apple's nor the PC's (54.69.185.163) without a program's name on them. Nothing ties them to DuoLight, and the address didn't come up in the iPad's complete recording.
-
-The Duo runs the same app as the iPad, and what is its own, the folding, goes through the same piece of code as turning a dial (`changed` in `App/Player.swift`), and so sends the PC the same kind of messages. That is a reason to expect the same result, not a recording of it. To make one: *Actions, Traffic, Run workflow, iPhone Duo*.
+The iPad was recorded again in the same run as this one, complete: only the PC.
 
 ### More about the iPad's recording
 

@@ -2,7 +2,7 @@
 
 For the owner, before installing DuoLight on the iPhone Duo and iPad and DuoShine on the PC. Written on 25 December 2026 by the agent that checked them.
 
-**In short:** I found nothing that speaks against installing DuoLight, and DuoShine 1.0.0 on SteamOS. In the recordings both talked only to each other and to your own network. DuoLight's complete recording is from a simulated iPad Pro; on the iPhone Duo there is only a part of one. Leave the Windows installer alone: nobody has checked it. And no check can promise that there is no mistake left.
+**In short:** I found nothing that speaks against installing DuoLight, and DuoShine 1.0.0 on SteamOS. In the recordings both talked only to each other and to your own network. DuoLight's complete recording is from a simulated iPad Pro; the one from the iPhone Duo lacks the last minutes. Leave the Windows installer alone: nobody has checked it. And no check can promise that there is no mistake left.
 
 ## What they are made from
 
@@ -18,7 +18,7 @@ Few have read the lines written for the two. That is the weakest point in this t
 **Whom they talk to.** Every packet a whole computer sent and received was recorded while they were used. [The tables are here](docs/traffic.md).
 
 - **DuoLight** on a simulated iPad Pro talked only to the PC it played from, and asked only the local network where that PC is.
-- **On the simulated iPhone Duo** the recording broke off when the test PC hung, and some packets were missed. What it has, from pairing to the first dial, shows the same. Folding during a game was not recorded. GitHub had no Mac free to try again.
+- **On the simulated iPhone Duo** the same, from finding the PC to leaving the game, all six dials and folding in the middle of a game included. The time in the background and the idle minutes are only in an older recording, which missed some packets.
 - **DuoShine** talked only to the device it played on, and told the local network that a gaming PC is here. In five idle minutes it sent nothing. The one time it goes further is when you type `duoshine update`: it asks GitHub for the newest version.
 
 **What was wrong, and is mended**
@@ -30,8 +30,8 @@ Few have read the lines written for the two. That is the weakest point in this t
 | Two parts of DuoShine used the sound connection at the same time, which now and then ended or froze it at the end of a game. Sunshine has the same fault | 1.0.0 |
 | `duoshine extras hdr` gave the program the right to do nearly anything on the PC | it is gone; `duoshine screen on` gives HDR without it |
 | Every change to the source at once became what you would have installed | only numbered versions are offered, you are asked first, and the installer accepts only the exact file that was released |
-| DuoLight closed another game that had started on the PC meanwhile, without asking, when it connected again by itself. What that game hadn't saved was lost | the source, but not DuoLight 1.0.0 |
-| DuoLight believed whoever answered on the network about a PC's name and address. It sent nothing private there, but a paired PC could seem to be off | the source, but not DuoLight 1.0.0 |
+| DuoLight closed another game that had started on the PC meanwhile, without asking, when it connected again by itself. What that game hadn't saved was lost | DuoLight 1.0.1 |
+| DuoLight believed whoever answered on the network about a PC's name and address. It sent nothing private there, but a paired PC could seem to be off | DuoLight 1.0.1 |
 
 **What was tried and worked:** pairing, playing, folding, mouse and controller on pretend PCs with a real Gamescope; Sunshine's own tests, 357 passed and 7 that need hardware or Windows were left out; and installing, updating and uninstalling the published 1.0.0 with the README's own words.
 

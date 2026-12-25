@@ -92,7 +92,7 @@ Another agent read both repositories. What it found, and how each fix was checke
 
 ## An independent review of 1.0.0 (25 December 2026)
 
-It named two concerns in DuoLight, and following them up gave four changes. They are in the source and **not released**.
+It named two concerns in DuoLight, and following them up gave four changes. They are in **1.0.1**.
 
 | Found | Now | Checked by |
 | --- | --- | --- |
