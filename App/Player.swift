@@ -64,7 +64,7 @@ final class Player {
         guard !sample, let plan, let picture = figures.picture else { return nil }
         switch knob {
         case .hdr where plan.hdr && !picture.hdr:
-            return hasShine ? "The PC sends SDR. In Gaming Mode, turn on “A screen for your device” in DuoShine's panel. The game needs HDR on too."
+            return shine?.stream?.capture == "gamescope" ? "The PC sends SDR. In Gaming Mode, turn on “A screen for your device” in DuoShine's panel. The game needs HDR on too."
                 : "The PC sends SDR. Turn on HDR for its screen, and in the game."
         case .fullColour where plan.fullColour && !picture.fullColour: return "The PC sends 4:2:0 all the same."
         case .tenBit where plan.tenBit && picture.bits < 10: return "The PC sends 8-bit all the same."
