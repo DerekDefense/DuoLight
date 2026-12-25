@@ -1,0 +1,29 @@
+name: Traffic
+
+# Records whom DuoLight talks to while it is used, on the simulated iPhone Duo and iPad Pro. The answer is in each run's summary.
+on:
+  push:
+    paths: ["App/**", "Kit/**", "DuoLight*", "tools/traffic/**", ".github/workflows/traffic.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: traffic-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  record:
+    runs-on: xcode-27
+    timeout-minutes: 70
+    strategy:
+      fail-fast: false
+      matrix:
+        device: ["iPhone Duo", "iPad Pro 13-inch (M5)"]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - timeout-minutes: 60
+        run: tools/traffic/traffic_on_mac.sh "${{ matrix.device }}"
