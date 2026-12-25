@@ -105,6 +105,19 @@ do {
             }
             GameInput.click(true); usleep(50_000); GameInput.click(false); usleep(500_000)
         }
+        // folds=100: from one size to the other and back, as a Duo does, each time waiting for the new picture
+        if let folds = options["folds"].flatMap({ Int($0) }) {
+            var late = 0
+            for i in 0..<folds {
+                changes[.sharpness] = .number(i % 2 == 0 ? 75 : 100)
+                let keys = sink.keys, begun = Date()
+                _ = try client.change(to: Plan(Setup.standard(for: .inner).laying(changes), ability: ability, pc: info))
+                while sink.keys == keys, Date().timeIntervalSince(begun) < 8 { usleep(2000) }
+                if sink.keys == keys { late += 1; print("fold \(i): no new picture") ; if late > 2 { break } }
+                usleep(UInt32(100_000 + (i * 7919) % 300_000))
+            }
+            print("\(folds) folds, \(late) without a new picture")
+        }
         // change=sharpness:50+speed:30   with DuoShine, while it plays
         if let wish = options["change"] {
             for part in wish.split(separator: "+") { let kv = part.split(separator: ":"); changes[Knob(rawValue: String(kv[0]))!] = .number(Double(kv[1])!) }
