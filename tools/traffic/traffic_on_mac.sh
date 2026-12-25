@@ -8,14 +8,17 @@ set -uo pipefail
 cd "$(dirname "$0")/../.."
 say() { echo "[${SECONDS}s] $*"; }
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-device=$1 dmg=${2:-} w=/tmp/duolight-walk t=$PWD/traffic; rm -rf $w; mkdir -p $w "$t"
+device=$1 dmg=${2:-}; [[ -f $dmg ]] || dmg=
+w=/tmp/duolight-walk t=$PWD/traffic; rm -rf $w; mkdir -p $w "$t"
 [[ $device != *Duo* ]] || touch $w/folds
 part() { printf '%s\t%s\n' "$(perl -MTime::HiRes=time -e 'printf "%.3f", time')" "$1" >>$w/parts; say "PART $1"; }
 
 # --- the test PC
 sunshine=v2026.516.143833 sum=ab31ad716117b913c6aab104268e820595c0baf89b319fd3b75d34c9ae8ddd1e
 if [[ -n $dmg ]]; then cp "$dmg" pc.dmg; else curl -fsSL -o pc.dmg "https://github.com/LizardByte/Sunshine/releases/download/$sunshine/Sunshine-macOS-arm64.dmg" && echo "$sum  pc.dmg" | shasum -a 256 -c || exit 1; fi
-hdiutil attach -nobrowse -readonly -mountpoint /tmp/pc-image pc.dmg >/dev/null && cp -R /tmp/pc-image/Sunshine.app /tmp/Sunshine.app && hdiutil detach /tmp/pc-image >/dev/null
+# The image shows its licence, the GPL, and wants to hear yes.
+yes | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint /tmp/pc-image pc.dmg >/dev/null 2>&1; [[ -d /tmp/pc-image/Sunshine.app ]] || { echo "The PC's image doesn't open"; exit 1; }
+cp -R /tmp/pc-image/Sunshine.app /tmp/Sunshine.app && hdiutil detach /tmp/pc-image >/dev/null
 xattr -cr /tmp/Sunshine.app; [[ -z $dmg ]] || codesign --force --deep -s - /tmp/Sunshine.app; mkdir -p /tmp/pc
 printf '%s\n' 'sunshine_name = Test PC' 'encoder = software' 'upnp = disabled' 'origin_web_ui_allowed = pc' 'min_log_level = 1' 'file_state = /tmp/pc/state.json' 'credentials_file = /tmp/pc/state.json' 'log_path = /tmp/pc/sunshine.log' >/tmp/pc/sunshine.conf
 pc=$(ls /tmp/Sunshine.app/Contents/MacOS/* | head -1)
@@ -33,6 +36,12 @@ Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { _ in x += 12; CA
 app.run()
 S
 swiftc -o /tmp/pc/moving /tmp/pc/moving.swift 2>&1 | grep error; /tmp/pc/moving >/dev/null 2>&1 & moving=$!
+
+# Does it run at all? Better known now than after the long build.
+"$pc" /tmp/pc/sunshine.conf >/tmp/pc/out.log 2>&1 & host=$!
+for _ in {1..90}; do curl -sk -o /dev/null https://127.0.0.1:47990 && up=1 && break; sleep 0.5; done
+[[ -n ${up:-} ]] || { echo "The test PC doesn't start:"; tail -30 /tmp/pc/out.log | cut -c1-250; exit 1; }
+curl -sS -m 5 http://127.0.0.1:47989/serverinfo | tr -d '\n' | grep -oE '<(hostname|DuoShine|state)>[^<]*' | tr '\n' ' ' | tee "$t/pc"; echo; kill $host; wait $host 2>/dev/null
 
 # --- the app and the walk, built for the simulator. Signed for this Mac only, because the app keeps its key in the Keychain.
 id=$(xcrun simctl list devices available -j | python3 -c '
@@ -64,7 +73,7 @@ begun=$(date '+%Y-%m-%d %H:%M:%S')
 part "before the PC and the app"; sleep 45
 part "the PC starts"
 "$pc" /tmp/pc/sunshine.conf >/tmp/pc/out.log 2>&1 & host=$!
-for _ in {1..60}; do curl -sk -o /dev/null https://127.0.0.1:47990 && break; sleep 0.5; done; sleep 5
+for _ in {1..90}; do curl -sk -o /dev/null https://127.0.0.1:47990 && break; sleep 0.5; done; sleep 5
 grep -aiE 'encoder|error|fatal|permission|registered|bonjour|dns' /tmp/pc/sunshine.log | cut -c1-200 | tail -15
 xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/DuoLight.app || exit 1
 

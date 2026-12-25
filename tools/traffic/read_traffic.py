@@ -162,7 +162,10 @@ for p in packets:
             queries["the network's name server" if p.dport == 53 else "everyone on the local network"][(name.rstrip("."), t, p.for_name or p.name)] += 1
 
 # --- the proof that the recorder records
-proof = [p for p in packets if part(p.time) == "a web page in Safari" and kind(p.name, p.pid) == "the simulated device's own system" and p.dport == 443 and p.way == "out"]
+# (Safari's networking asks for example.com's address, gets it, and then talks to that address.)
+ids = {m[1] for p in packets if p.dport == 53 and (m := re.match(r"(\d+)\S* .*\? example\.com", p.what))}
+pages = {a for p in packets if p.sport == 53 and (m := re.match(r"(\d+)\S* ", p.what)) and m[1] in ids for a in re.findall(r"\bA{1,4} ([0-9a-f.:]+)", p.what)}
+proof = [p for p in packets if part(p.time) == "a web page in Safari" and p.name.startswith(("com.apple.WebKi", "MobileSafari")) and p.dport == 443 and p.way == "out" and p.target in pages]
 if not proof:
     problems.append("The web page opened in the simulator's Safari isn't in the recording, so the recording can't be relied on.")
 if not flows:
@@ -184,7 +187,7 @@ USES = {47989: "asks what the PC is, and pairs", 47984: "the same after pairing,
 minutes = (parts[-1][0] - parts[0][0]) / 60 if parts else 0
 out = [f"## DuoLight on the simulated {device}: whom did it talk to?", "",
        "**Only the test PC and the search on the local network.**" if not problems else "**This recording doesn't pass:**\n\n" + "\n".join(f"- {p}" for p in problems), "",
-       f"Everything the whole Mac sent and received was recorded for {minutes:.0f} minutes, {len(packets):,} packets, each with the program it belongs to. DuoLight's own:", "",
+       f"Everything the whole Mac sent and received was recorded for {minutes:.0f} minutes, {len(packets):,} packets, each with the program it belongs to. The test PC ran {'DuoShine' if '<DuoShine>' in ' '.join(lines('pc')) else 'ordinary Sunshine'}. DuoLight's own:", "",
        "| With whom | For what | Port | Sent | Received | When |", "| --- | --- | --- | --- | --- | --- |"]
 for (where, proto, port, via), f in sorted(flows.items(), key=lambda x: (x[0][0], x[0][2])):
     use = USES.get(port, "?") if where.startswith("the ") else "?"
@@ -209,7 +212,7 @@ def few(counter: collections.Counter, n: int) -> str:
 
 for who, o in sorted(others.items()):
     out.append(f"| {who} | {few(o['programs'], 8)} | {few(o['places'], 6)} | {amount(o['out'])} | {amount(o['back'])} |")
-out += ["", f"The recorder works: the page opened in the simulator's Safari is in it ({len(proof)} packets sent by {few(collections.Counter(p.name for p in proof), 3)} to port 443 of {few(collections.Counter(p.target for p in proof), 3)})." if proof else "",
+out += ["", f"The recorder works: the page opened in the simulator's Safari, example.com, is in it ({len(proof)} packets sent by {few(collections.Counter(p.name for p in proof), 3)} to port 443 of {few(collections.Counter(p.target for p in proof), 3)})." if proof else "",
         f"Packets the recorder missed: {dropped[1] if dropped else '?'}. Packets without an owner written on them: {borrowed + no_owner}, of which {borrowed} belong to a connection whose owner is known."]
 text = "\n".join(out)
 print(text)
