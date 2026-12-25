@@ -26,6 +26,11 @@ picture() { # simulator, display, name
 
 if [[ $1 == compile ]]; then
 	grep -h -A24 'struct ReservedRegion ' "$(xcrun --sdk iphoneos --show-sdk-path)"/System/Library/Frameworks/SwiftUICore.framework/Modules/SwiftUICore.swiftmodule/arm64e-apple-ios.swiftinterface | grep var
+	echo "--- ways to fold a simulated Duo?"
+	ls "$(xcode-select -p)/Applications" "$(xcode-select -p)/usr/bin" | grep -iE 'app$|sim|device|hub' | tr '\n' ' '; echo
+	limit 20 xcrun simctl help 2>&1 | grep -iE '^\s+[a-z_]+' | cut -c1-110
+	limit 20 xcrun simctl help ui 2>&1 | head -40
+	limit 20 xcrun simctl help io 2>&1 | head -40
 	build 'generic/platform=iOS'
 	exit
 fi
@@ -41,11 +46,6 @@ xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/DuoLight
 # The real screens are the only ports of display class 0.
 screens=$(xcrun simctl io "$id" enumerate | awk '/UUID:/ {id = $2} /Display class: 0/ {print id}')
 say "screens: $(echo $screens)"
-if [[ $device == *Duo* ]]; then
-	open -a Simulator --args -CurrentDeviceUDID "$id"; sleep 12
-	echo "--- the simulator's menus"
-	for menu in Device I/O Features; do limit 8 osascript -e "tell application \"System Events\" to tell process \"Simulator\" to get name of menu items of menu \"$menu\" of menu bar 1" 2>&1 | cut -c1-900; done
-fi
 short=$(tr -dc 'A-Za-z' <<<"$device")
 for stage in "$@"; do
 	limit 60 xcrun simctl terminate "$id" com.derekdefense.duolight >/dev/null 2>&1

@@ -31,8 +31,14 @@ struct HomeView: View {
             ZStack {
                 backdrop
                 VStack(alignment: .leading, spacing: 0) {
-                    top
-                    Spacer(minLength: 8)
+                    top(narrow: space.size.width < 480)
+                    // Upright on a tablet there is room to show the game's cover as it is.
+                    if !wide, space.size.height > 800, let pc, games.indices.contains(chosen), model.pairing == .none, pc.paired {
+                        Cover(game: games[chosen], image: model.pictures[model.key(pc, games[chosen])], letters: true)
+                            .aspectRatio(0.72, contentMode: .fit).clipShape(.rect(cornerRadius: 36)).shadow(color: .black.opacity(0.5), radius: 40, y: 24)
+                            .id(games[chosen].id).transition(.opacity)
+                            .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 36)
+                    } else { Spacer(minLength: 8) }
                     middle(wide).padding(.bottom, wide ? 26 : 40)
                     if let pc, pc.paired, !games.isEmpty { shelf(pc, height: min(space.size.height * (wide ? 0.34 : 0.27), 260)) }
                 }
@@ -70,7 +76,7 @@ struct HomeView: View {
         .animation(.smooth(duration: 0.5), value: chosen)
     }
 
-    private var top: some View {
+    private func top(narrow: Bool) -> some View {
         GlassEffectContainer(spacing: 12) {
             HStack(spacing: 10) {
                 if let pc {
@@ -82,8 +88,8 @@ struct HomeView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Circle().fill(dot(pc)).frame(width: 9, height: 9)
-                            Text(pc.name).fontWeight(.semibold)
-                            if model.info(pc)?.duoShine != nil { Text("DuoShine").font(.caption.weight(.medium)).foregroundStyle(.secondary) }
+                            Text(pc.name).fontWeight(.semibold).lineLimit(1)
+                            if !narrow, model.info(pc)?.duoShine != nil { Text("DuoShine").font(.caption.weight(.medium)).foregroundStyle(.secondary) }
                             Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
                         }
                         .padding(.horizontal, 16).frame(height: 44)
@@ -91,7 +97,9 @@ struct HomeView: View {
                     .glassEffect(.regular.interactive())
                 }
                 Spacer()
-                Button { player.playSample() } label: { Label("Try the picture", systemImage: "slider.horizontal.3").padding(.horizontal, 16).frame(height: 44) }.glassEffect(.regular.interactive())
+                Button { player.playSample() } label: { 
+                    Group { if narrow { Image(systemName: "slider.horizontal.3").frame(width: 44) } else { Label("Try the picture", systemImage: "slider.horizontal.3").lineLimit(1).padding(.horizontal, 16) } }.frame(height: 44)
+                }.glassEffect(.regular.interactive()).accessibilityLabel("Try the picture")
                 Button { sheet = .about } label: { Image(systemName: "info").frame(width: 44, height: 44) }.glassEffect(.regular.interactive()).accessibilityLabel("About this device")
             }
         }
@@ -236,7 +244,7 @@ struct Cover: View {
         if let image, image.size.height > image.size.width { Image(uiImage: image).resizable().scaledToFill() }
         else {
             GeometryReader { g in
-                let mood = Self.moods[number % Self.moods.count], lean = Float(number / 8 % 100) / 100
+                let mood = Self.moods[(number + 5) % Self.moods.count], lean = Float(number / 8 % 100) / 100
                 let dark = Self.colour(mood.0), middle = Self.colour(mood.1), light = Self.colour(mood.2)
                 MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.45], [0.25 + lean * 0.5, 0.35 + lean * 0.15], [1, 0.5], [0, 1], [0.5, 1], [1, 1]],
                              colors: [middle, light, middle, dark, middle, dark, dark, dark, .black])
@@ -260,7 +268,7 @@ struct PINView: View {
                 }
             }
             Text("With DuoShine in Gaming Mode: Quick Access, then DuoShine. Otherwise open https://localhost:47990 on the PC and choose PIN.").font(.body).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
-            HStack(spacing: 14) { Button("Cancel", action: stop).buttonStyle(.glass).controlSize(.large); Hint(.back, "Cancel") }
+            SmallButton("Cancel", .back, action: stop)
         }
     }
 }

@@ -30,6 +30,19 @@ final class Delegate: NSObject, UIApplicationDelegate {
         GameStream.startLogging()
         return true
     }
+    /// Games are wide, so on the phone they lie on their side, whatever the rotation lock says. Half folded, the device stands
+    /// as it likes: the fold decides.
+    @MainActor private static var onItsSide = false
+    @MainActor static func turn(_ side: Bool) {
+        guard side != onItsSide else { return }
+        onItsSide = side
+        for case let scene as UIWindowScene in UIApplication.shared.connectedScenes where scene.session.role == .windowApplication {
+            scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+            if side { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { Log.shared.add("Turning: \($0.localizedDescription)") } }
+        }
+    }
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { Self.onItsSide ? .landscape : .all }
+
     func application(_ application: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
         let configuration = UISceneConfiguration(name: nil, sessionRole: session.role)
         if session.role == .windowExternalDisplayNonInteractive { configuration.delegateClass = BigDisplay.self }
@@ -71,12 +84,18 @@ struct RootView: View {
     @Environment(Model.self) private var model
     @Environment(Player.self) private var player
 
+    private var onItsSide: Bool {
+        if UIDevice.current.userInterfaceIdiom == .pad { return Staging.isOn }
+        return player.phase != .idle && model.hinge != .half && Staging.name != "table"
+    }
+
     var body: some View {
         ZStack {
             if player.phase == .idle { HomeView().transition(.opacity) } else { PlayView().transition(.opacity) }
         }
         .animation(.smooth(duration: 0.35), value: player.phase == .idle)
         .background(.black)
+        .onChange(of: onItsSide, initial: true) { Delegate.turn(onItsSide) }
         .onHingeChange { _, new in model.hinge = new.hinge.map { $0.status == .closed ? .closed : $0.status == .partiallyOpen ? .half : .open } }
     }
 }

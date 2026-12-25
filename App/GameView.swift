@@ -136,7 +136,8 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         encoder.setRenderPipelineState(Self.pipeline)
         var held: [Any] = [picture]
 
-        let frame = Self.frame(of: picture, in: size, fill: state.fill || role == .lens)
+        // The lens fills its window; which part it shows already has the window's shape.
+        let frame = role == .lens ? CGRect(origin: .zero, size: size) : Self.frame(of: picture, in: size, fill: state.fill)
         if role == .game, let comparison = state.comparison {
             let cut = Int((frame.minX + frame.width * CGFloat(state.line)).rounded()).clamped(to: 0...Int(size.width))
             var other = picture, imitate: Float = 0
