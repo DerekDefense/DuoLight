@@ -8,6 +8,8 @@ public enum Knob: String, CaseIterable, Codable, CodingKeyRepresentable, Sendabl
     case megabits, codec, protection, encryptPicture
     case speakers, volume, soundDelay, soundOnPC
     case rumble, triggerStrength, deadZone, motion, touchpad, light, swapButtons
+    /// What Detail is turned to while the codec is PyroWave, which needs several times as much. The interface only ever sees `megabits`.
+    case waveMegabits
 }
 
 public enum Setting: Hashable, Codable, Sendable {
@@ -48,6 +50,8 @@ public enum Screen: String, CaseIterable, Codable, Sendable {
 /// Values for every knob.
 public struct Setup: Equatable, Codable, Sendable {
     public private(set) var values: [Knob: Setting]
+    /// Detail for the other codecs, in case PyroWave turns out not to be possible.
+    public internal(set) var ordinaryMegabits: Double?
 
     public init(_ values: [Knob: Setting] = [:]) { self.values = values }
 
@@ -61,8 +65,9 @@ public struct Setup: Equatable, Codable, Sendable {
             .speakers: .choice("7.1"), .volume: .number(100), .soundDelay: .number(30), .soundOnPC: .flag(false),
             .rumble: .number(100), .triggerStrength: .number(100), .deadZone: .number(5), .motion: .flag(true),
             .touchpad: .flag(true), .light: .flag(true), .swapButtons: .flag(false),
+            .waveMegabits: .number(500),
         ])
-        if screen == .outer { setup[.megabits] = .number(100) }
+        if screen == .outer { setup[.megabits] = .number(100); setup[.waveMegabits] = .number(300) }
         if screen == .display || screen == .iPad { setup[.megabits] = .number(200) }
         return setup
     }
@@ -101,17 +106,23 @@ public struct Setups: Equatable, Codable, Sendable {
     public func setup(for screen: Screen, game: String?) -> Setup {
         var setup = Setup.standard(for: screen).laying(screens[screen.rawValue] ?? [:])
         if let game { setup = setup.laying(games[Self.key(game, screen)] ?? [:]) }
+        if setup.choice(.codec) == "pyrowave" { setup.ordinaryMegabits = setup.number(.megabits); setup[.megabits] = setup[.waveMegabits] }
         return setup
+    }
+    private func place(_ knob: Knob, _ screen: Screen, _ game: String?) -> Knob {
+        knob == .megabits && setup(for: screen, game: game).ordinaryMegabits != nil ? .waveMegabits : knob
     }
 
     /// Where a knob's present value comes from.
     public enum Source: Sendable { case standard, screen, game }
     public func source(of knob: Knob, on screen: Screen, game: String?) -> Source {
+        let knob = place(knob, screen, game)
         if let game, games[Self.key(game, screen)]?[knob] != nil { return .game }
         return screens[screen.rawValue]?[knob] != nil ? .screen : .standard
     }
 
     public mutating func set(_ knob: Knob, to value: Setting, on screen: Screen, game: String?) {
+        let knob = place(knob, screen, game)
         if let game { games[Self.key(game, screen), default: [:]][knob] = value }
         else { screens[screen.rawValue, default: [:]][knob] = value }
     }
@@ -124,6 +135,7 @@ public struct Setups: Equatable, Codable, Sendable {
 
     public mutating func forget(_ game: String, on screen: Screen) { games[Self.key(game, screen)] = nil }
     public mutating func forget(_ knob: Knob, on screen: Screen, game: String?) {
+        let knob = place(knob, screen, game)
         if let game, games[Self.key(game, screen)]?.removeValue(forKey: knob) != nil { return }
         screens[screen.rawValue]?[knob] = nil
     }

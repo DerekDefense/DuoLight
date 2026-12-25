@@ -64,6 +64,11 @@ public struct Plan: Equatable, Sendable {
             else { codec = .h264; notes[.codec] = "This PC can only make H.264." }
         }
 
+        if codec != .pyrowave, let ordinary = setup.ordinaryMegabits { megabits = Int(ordinary) }
+        // It hands 800 Mbps to the network at most, and the repair data is part of that.
+        let most = Int(780 / (1 + Double(protection) / 100)) / 10 * 10
+        if pc.duoShine == nil, megabits > most { megabits = most; notes[.megabits] = "Ordinary Sunshine sends about \(most) Mbps at most. DuoShine sends more, if the PC's network cable does." }
+
         hdr = setup.flag(.hdr)
         tenBit = hdr || setup.flag(.tenBit)
         let ten = switch codec { case .hevc: has(SCM_HEVC_MAIN10); case .av1: has(SCM_AV1_MAIN10); case .pyrowave: has(SCM_PYROWAVE_HDR10); case .h264: false }

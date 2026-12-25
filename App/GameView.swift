@@ -126,7 +126,9 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         if picture === lastPicture, state == lastState, size == lastSize { return }
         lastPicture = picture; lastState = state; lastSize = size
 
-        prepareLayer(hdr: picture.facts.hdr, state)
+        let earlier = role == .game && state.comparison == .before ? pictures.before : nil
+        let bright = picture.facts.hdr || earlier?.facts.hdr == true
+        prepareLayer(hdr: bright, state)
         guard let commands = Self.queue.makeCommandBuffer() else { return }
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = update.drawable.texture
@@ -144,19 +146,19 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
             switch comparison {
             case .halfColour: imitate = 1
             case .ordinaryRange: imitate = 2
-            case .before: other = pictures.before ?? picture
+            case .before: other = earlier ?? picture
             }
             held.append(other)
             if cut > 0 {
                 encoder.setScissorRect(MTLScissorRect(x: 0, y: 0, width: cut, height: Int(size.height)))
-                held += draw(other, encoder, Self.frame(of: other, in: size, fill: state.fill), state, imitate: imitate)
+                held += draw(other, encoder, Self.frame(of: other, in: size, fill: state.fill), state, onHDR: bright, imitate: imitate)
             }
             if cut < Int(size.width) {
                 encoder.setScissorRect(MTLScissorRect(x: cut, y: 0, width: Int(size.width) - cut, height: Int(size.height)))
-                held += draw(picture, encoder, frame, state, imitate: 0)
+                held += draw(picture, encoder, frame, state, onHDR: bright, imitate: 0)
             }
         } else {
-            held += draw(picture, encoder, frame, state, imitate: 0)
+            held += draw(picture, encoder, frame, state, onHDR: bright, imitate: 0)
         }
         encoder.endEncoding()
 
@@ -184,7 +186,8 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         // The PC's desktop is drawn for an ordinary (sRGB) screen, and HDR10 is passed on untouched for the system to fit to the panel.
         layer.colorspace = CGColorSpace(name: hdr ? CGColorSpace.itur_2100_PQ : CGColorSpace.sRGB)
         layer.wantsExtendedDynamicRangeContent = hdr
-        layer.edrMetadata = hdr ? CAEDRMetadata.hdr10(minLuminance: state.darkest, maxLuminance: state.brightest, opticalOutputScale: 100) : nil
+        // Apple: 10,000 for a format whose values end at 1.
+        layer.edrMetadata = hdr ? CAEDRMetadata.hdr10(minLuminance: state.darkest, maxLuminance: state.brightest, opticalOutputScale: 10_000) : nil
     }
 
     static func frame(of picture: Picture, in size: CGSize, fill: Bool) -> CGRect {
@@ -198,10 +201,11 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         return CGRect(x: ((size.width - w) / 2).rounded(), y: ((size.height - h) / 2).rounded(), width: w, height: h)
     }
 
-    private func draw(_ picture: Picture, _ encoder: MTLRenderCommandEncoder, _ frame: CGRect, _ state: Drawing.State, imitate: Float) -> [Any] {
+    private func draw(_ picture: Picture, _ encoder: MTLRenderCommandEncoder, _ frame: CGRect, _ state: Drawing.State, onHDR: Bool, imitate: Float) -> [Any] {
         guard let (textures, held) = textures(of: picture) else { return [] }
         var look = Self.colours(picture)
         look.luma = SIMD4(Float(textures[0].width), Float(textures[0].height), Float(textures[1].width), Float(textures[1].height))
+        look.levels.w = onHDR && !picture.facts.hdr ? 1 : 0
         look.taste = SIMD4(state.glow, state.vividness, state.shadows, state.sharpen)
         let separate: Float = textures.count == 3 ? 1 : 0
         let enlarged = role == .lens || state.zoom > 1 || frame.width > CGFloat(textures[0].width) * 1.01

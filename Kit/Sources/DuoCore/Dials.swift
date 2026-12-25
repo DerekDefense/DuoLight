@@ -89,7 +89,7 @@ public enum Dials {
         Dial(id: "stream", name: "Detail", symbol: "camera.macro", knobs: [
             KnobInfo(knob: .megabits, name: "Detail", look: "Watch grass, rain and fast turns: smearing means too little. A stutter now and then means more than your Wi-Fi can carry.",
                      range: .steps(megabits, unit: "Mbps"), effect: .fromPC),
-            KnobInfo(knob: .codec, name: "Codec", look: "HEVC and AV1 look best for their size. PyroWave trades a lot of Wi-Fi for less delay, and needs DuoShine.",
+            KnobInfo(knob: .codec, name: "Codec", look: "HEVC and AV1 look best for their size. PyroWave trades a lot of Wi-Fi for less delay, needs DuoShine, and remembers a Detail of its own: from 300 up.",
                      range: .choices([("hevc", "HEVC"), ("av1", "AV1"), ("pyrowave", "PyroWave"), ("h264", "H.264")]), effect: .reconnect),
             KnobInfo(knob: .protection, name: "Loss protection", look: "Extra data that repairs small Wi-Fi losses. Turn it up if the figures show lost frames, down if there are none.",
                      range: .steps([0, 5, 10, 15, 20, 30, 40, 50], unit: "%"), effect: .fromPC),

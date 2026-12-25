@@ -37,6 +37,13 @@ final class SoundPlayer: SoundSink, @unchecked Sendable {
             for name in [AVAudioSession.routeChangeNotification, .AVAudioEngineConfigurationChange] {
                 observers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.rebuild() })
             }
+            // After a call or an alarm, and in the rare case that the system's sound starts over.
+            observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.interruptionNotification, object: nil, queue: .main) { [weak self] note in
+                let over = note.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt == AVAudioSession.InterruptionType.ended.rawValue
+                Log.shared.add(over ? "Sound: back after an interruption" : "Sound: interrupted")
+                if over { Self.prepareSession(); self?.rebuild() }
+            })
+            observers.append(NotificationCenter.default.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: nil, queue: .main) { [weak self] _ in Self.prepareSession(); self?.rebuild() })
         }
         return true
     }
@@ -66,7 +73,7 @@ final class SoundPlayer: SoundSink, @unchecked Sendable {
         switch way {
         case .stereo:
             let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channels: 2)!, ring = ring
-            let source = AVAudioSourceNode(format: format) { _, _, count, list in ring.read(into: UnsafeMutableAudioBufferListPointer(list), frames: Int(count)); return noErr }
+            let source = AVAudioSourceNode(format: format) { _, _, count, list in ring.read(into: UnsafeMutableAudioBufferListPointer(list).compactMap { $0.mData?.assumingMemoryBound(to: Float.self) }, frames: Int(count)); return noErr }
             engine.attach(source)
             engine.connect(source, to: engine.mainMixerNode, format: format)
         case .speakers:
@@ -74,7 +81,7 @@ final class SoundPlayer: SoundSink, @unchecked Sendable {
             // The engine's order is left, right, centre, bass, back pair, side pair, the same as this layout's.
             let layout = AVAudioChannelLayout(layoutTag: channels == 8 ? kAudioChannelLayoutTag_WAVE_7_1 : kAudioChannelLayoutTag_WAVE_5_1_B)!
             let format = AVAudioFormat(standardFormatWithSampleRate: Double(rate), channelLayout: layout), ring = ring
-            let source = AVAudioSourceNode(format: format) { _, _, count, list in ring.read(into: UnsafeMutableAudioBufferListPointer(list), frames: Int(count)); return noErr }
+            let source = AVAudioSourceNode(format: format) { _, _, count, list in ring.read(into: UnsafeMutableAudioBufferListPointer(list).compactMap { $0.mData?.assumingMemoryBound(to: Float.self) }, frames: Int(count)); return noErr }
             engine.attach(source)
             engine.connect(source, to: engine.outputNode, format: format)
         case .headphones:
@@ -87,7 +94,7 @@ final class SoundPlayer: SoundSink, @unchecked Sendable {
             let places: [Float?] = channels == 8 ? [-30, 30, 0, nil, -150, 150, -90, 90] : [-30, 30, 0, nil, -110, 110]
             for (channel, angle) in places.enumerated() {
                 let ring = ring
-                let source = AVAudioSourceNode(format: plain) { _, _, count, list in ring.read(channel: channel, into: UnsafeMutableAudioBufferListPointer(list), frames: Int(count)); return noErr }
+                let source = AVAudioSourceNode(format: plain) { _, _, count, list in if let out = list.pointee.mBuffers.mData { ring.read(channel: channel, into: out.assumingMemoryBound(to: Float.self), frames: Int(count)) }; return noErr }
                 engine.attach(source)
                 if let angle {
                     source.renderingAlgorithm = .HRTFHQ
@@ -100,73 +107,5 @@ final class SoundPlayer: SoundSink, @unchecked Sendable {
         engine.prepare()
         do { try engine.start() } catch { Log.shared.add("Sound: \(error.localizedDescription)") }
         Log.shared.add("Sound: \(channels) channels, \(way.rawValue.lowercased())")
-    }
-}
-
-/// Holds a few milliseconds of sound between the network and the speakers.
-final class SoundRing: @unchecked Sendable {
-    private let lock = NSLock()
-    private var data = [Float](repeating: 0, count: 48000 * 2), channels = 2, capacity = 48000
-    private var written = 0, taken = 0, cushion = 1440, filling = true, mix = false
-    /// Where each channel of the present round has read to, when every channel is its own source.
-    private var perChannel = [Int](repeating: 0, count: 8)
-
-    func reset(channels: Int, cushion: Int) {
-        lock.withLock {
-            self.channels = channels; self.cushion = cushion
-            capacity = 48000; data = [Float](repeating: 0, count: capacity * channels)
-            written = 0; taken = 0; filling = true; perChannel = [Int](repeating: 0, count: 8)
-        }
-    }
-    func set(cushion: Int) { lock.withLock { self.cushion = cushion; filling = true } }
-    func wanted(mixDown: Bool) { lock.withLock { mix = mixDown; filling = true } }
-
-    func write(_ samples: UnsafePointer<Float>, frames: Int) {
-        lock.withLock {
-            for i in 0..<frames {
-                let at = (written + i) % capacity * channels
-                for c in 0..<channels { data[at + c] = samples[i * channels + c] }
-            }
-            written += frames
-            // The PC's clock and this one differ slightly. When too much has piled up, catch up in one small step.
-            if written - taken > cushion * 2 + 960 { taken = written - cushion; perChannel = perChannel.map { max($0, taken) } }
-        }
-    }
-
-    private func ready(_ from: Int, _ frames: Int) -> Bool {
-        if filling, written - from >= cushion { filling = false }
-        if !filling, written - from < frames { filling = true }
-        return !filling
-    }
-
-    func read(into list: UnsafeMutableAudioBufferListPointer, frames: Int) {
-        lock.withLock {
-            guard ready(taken, frames) else { for b in list { memset(b.mData, 0, Int(b.mDataByteSize)) }; return }
-            let out = list.map { $0.mData!.assumingMemoryBound(to: Float.self) }
-            for i in 0..<frames {
-                let at = (taken + i) % capacity * channels
-                if mix {
-                    // Standard proportions: centre and surrounds 3 dB down, scaled so nothing clips.
-                    var l = data[at] + 0.707 * data[at + 2] + 0.5 * data[at + 3] + 0.707 * data[at + 4]
-                    var r = data[at + 1] + 0.707 * data[at + 2] + 0.5 * data[at + 3] + 0.707 * data[at + 5]
-                    if channels == 8 { l += 0.707 * data[at + 6]; r += 0.707 * data[at + 7] }
-                    out[0][i] = max(-1, min(1, l * 0.5)); out[1][i] = max(-1, min(1, r * 0.5))
-                } else { for c in 0..<min(out.count, channels) { out[c][i] = data[at + c] } }
-            }
-            taken += frames
-        }
-    }
-
-    func read(channel: Int, into list: UnsafeMutableAudioBufferListPointer, frames: Int) {
-        lock.withLock {
-            guard let out = list.first?.mData?.assumingMemoryBound(to: Float.self) else { return }
-            let from = max(perChannel[channel], taken)
-            // The first channel to ask decides for all, so they never drift apart.
-            if channel == 0 { _ = ready(from, frames) }
-            guard !filling, written - from >= frames else { memset(out, 0, frames * 4); return }
-            for i in 0..<frames { out[i] = data[(from + i) % capacity * channels + channel] }
-            perChannel[channel] = from + frames
-            if channel == channels - 1 { taken = perChannel[0..<channels].min() ?? taken }
-        }
     }
 }

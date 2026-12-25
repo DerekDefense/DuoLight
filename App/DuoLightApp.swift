@@ -57,14 +57,17 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let screen = scene.screen
-        // The fastest of the largest modes the display offers.
-        if let best = screen.availableModes.max(by: { $0.size.width * $0.size.height < $1.size.width * $1.size.height }) { screen.currentMode = best }
+        // Only for more pixels: among equals the system's own choice stands, as a mode doesn't say how fast it is.
+        func area(_ mode: UIScreenMode?) -> CGFloat { mode.map { $0.size.width * $0.size.height } ?? 0 }
+        if let best = screen.availableModes.max(by: { area($0) < area($1) }), area(best) > area(screen.currentMode) { screen.currentMode = best }
         screen.overscanCompensation = .none
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: BigDisplayView().environment(Model.shared).environment(Model.shared.player).preferredColorScheme(.dark))
         window.isHidden = false
         self.window = window
         Model.shared.bigDisplay = true
+        let size = screen.currentMode?.size ?? .zero
+        Log.shared.add("Big display: \(Int(size.width)) x \(Int(size.height)) at \(screen.maximumFramesPerSecond) Hz, HDR headroom \(String(format: "%.1f", screen.potentialEDRHeadroom)), \(screen.availableModes.count) modes")
     }
     func sceneDidDisconnect(_ scene: UIScene) { window = nil; Model.shared.bigDisplay = false }
 }

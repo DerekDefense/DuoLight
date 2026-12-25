@@ -4,7 +4,7 @@ using namespace metal;
 // Mirrors `Look` in GameView.swift. Everything is a float4 so both sides agree on the layout.
 struct Look {
     float4 fromY, fromCb, fromCr;   // columns of the colour matrix
-    float4 levels;                  // stored-value scale, black, colour middle, 0
+    float4 levels;                  // stored-value scale, black, colour middle, an ordinary picture on an HDR layer
     float4 area;                    // the part of the picture shown: x, y, width, height
     float4 taste;                   // brightness, vividness, shadows, edge lift
     float4 luma;                    // brightness plane: width, height; colour plane: width, height
@@ -82,7 +82,8 @@ fragment float4 paint(Corner in [[stage_in]], constant Look &look [[buffer(0)]],
 
     float4 taste = look.taste;
     bool touched = taste.x != 1 || taste.y != 1 || taste.z != 0, flat = look.flags.w == 2;
-    if (touched || (hdr && flat)) {
+    bool lifted = look.levels.w > 0;
+    if (touched || lifted || (hdr && flat)) {
         float3 lin = hdr ? fromPQ(rgb) * 10000 / 203 : pow(max(rgb, 0), 2.2);      // 1 is paper white
         float3 weights = hdr ? float3(0.2627, 0.6780, 0.0593) : float3(0.2126, 0.7152, 0.0722);
         if (flat) {
@@ -97,7 +98,12 @@ fragment float4 paint(Corner in [[stage_in]], constant Look &look [[buffer(0)]],
         float grey = dot(lin, weights);
         lin = max(mix(float3(grey), lin, taste.y), 0);
         if (taste.z > 0) { float lift = taste.z * 0.12 * exp(-grey * 9); lin += lift * (grey > 0.0001 ? lin / max(grey, 0.02) : float3(0)); }
-        rgb = hdr ? toPQ(lin * 203 / 10000) : pow(lin, 1 / 2.2);
+        if (lifted) {
+            // Beside an HDR picture: the same colours, with its white where HDR has paper white.
+            const float3x3 wide = float3x3(float3(0.6274, 0.0691, 0.0164), float3(0.3293, 0.9195, 0.0880), float3(0.0433, 0.0114, 0.8956));
+            lin = wide * saturate(lin);
+        }
+        rgb = hdr || lifted ? toPQ(lin * 203 / 10000) : pow(lin, 1 / 2.2);
     }
     return float4(saturate(rgb), 1);
 }

@@ -17,6 +17,7 @@ final class Controllers {
     @ObservationIgnored var onTune: (() -> Void)?
     @ObservationIgnored var playing = false { didSet { if playing != oldValue { announce() } } }
     @ObservationIgnored let feedback = Feedback()
+    @ObservationIgnored private var setup: Setup?
     var used = false   // true once a controller was touched, so hints show its buttons
 
     init() {
@@ -37,6 +38,7 @@ final class Controllers {
             connected.append(Seat(controller, number: number, hub: self))
         }
         feedback.use(connected)
+        if let setup { use(setup) }      // one that comes back is a new one, and knows nothing
         announce()
     }
 
@@ -49,6 +51,7 @@ final class Controllers {
     }
 
     func use(_ setup: Setup) {
+        self.setup = setup
         feedback.rumbleStrength = setup.number(.rumble) / 100
         feedback.triggerStrength = setup.number(.triggerStrength) / 100
         feedback.lightAllowed = setup.flag(.light)

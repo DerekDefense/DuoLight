@@ -19,7 +19,7 @@ final class CoreTests: XCTestCase {
     }
 
     func testEveryKnobIsOnExactlyOneDialAndItsStandardIsOnTheDial() {
-        XCTAssertEqual(Dials.all.flatMap(\.knobs).map(\.knob.rawValue).sorted(), Knob.allCases.map(\.rawValue).sorted())
+        XCTAssertEqual(Dials.all.flatMap(\.knobs).map(\.knob.rawValue).sorted(), Knob.allCases.filter { $0 != .waveMegabits }.map(\.rawValue).sorted())
         for screen in Screen.allCases {
             let setup = Setup.standard(for: screen)
             for info in Dials.all.flatMap(\.knobs) { XCTAssertEqual(info.value(at: info.position(setup[info.knob])), setup[info.knob], info.name) }
