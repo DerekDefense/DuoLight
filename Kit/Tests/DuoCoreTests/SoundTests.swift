@@ -44,6 +44,6 @@ final class SoundTests: XCTestCase {
         XCTAssertEqual(Plan(setups.setup(for: .inner, game: "x"), ability: ability, pc: pc).megabits, 1200)
         pc.duoShine = nil
         let held = Plan(setups.setup(for: .inner, game: "x"), ability: ability, pc: pc)
-        XCTAssertEqual(held.megabits, 650); XCTAssertNotNil(held.notes[.megabits])
+        XCTAssertEqual(held.megabits, 780); XCTAssertNotNil(held.notes[.megabits])
     }
 }

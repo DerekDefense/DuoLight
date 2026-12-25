@@ -16,7 +16,7 @@ public struct Rescue: Sendable {
     public init() {}
 
     /// - sawPicture: whether this stream ever put a picture together.
-    /// - reached: whether the PC answered and was asked for a picture. If not, nothing about the picture is to blame.
+    /// - reached: whether the PC started the game and was asked for a picture. If it refused, or never answered, nothing about the picture is to blame.
     /// - final: whether trying again is pointless, as with a PC that isn't paired.
     public mutating func next(after plan: Plan, sawPicture: Bool, reached: Bool, final: Bool) -> Step {
         if final { return .giveUp }

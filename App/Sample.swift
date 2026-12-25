@@ -47,10 +47,10 @@ final class SamplePlayer: @unchecked Sendable {
         #else
         let flags: VTDecodeFrameFlags = [._EnableAsynchronousDecompression, ._1xRealTimePlayback]
         #endif
-        VTDecompressionSessionDecodeFrame(session, sampleBuffer: frame, flags: flags, infoFlagsOut: nil) { [pictures, facts] status, _, image, _, _ in
+        VTDecompressionSessionDecodeFrame(session, sampleBuffer: frame, flags: flags, infoFlagsOut: nil) { [pictures, facts, figures] status, _, image, _, _ in
             guard status == noErr, let image else { return }
             let now = GameStream.now
-            pictures.add(Picture(.buffer(image), facts: facts, fullRange: false, stamp: stamp, ready: now, decode: Double(now - begun) / 1000))
+            pictures.add(Picture(.buffer(image), facts: facts, fullRange: false, stamp: stamp, ready: now, decode: Double(now - begun) / 1000), from: figures)
         }
     }
 }

@@ -65,8 +65,8 @@ public struct Plan: Equatable, Sendable {
         }
 
         if codec != .pyrowave, let ordinary = setup.ordinaryMegabits { megabits = Int(ordinary) }
-        // It hands 800 Mbps to the network at most, and the repair data is part of that.
-        let most = Int(780 / (1 + Double(protection) / 100)) / 10 * 10
+        // It hands 800 Mbps to the network at most. Repair data is already part of what is asked for.
+        let most = 780
         if pc.duoShine == nil, megabits > most { megabits = most; notes[.megabits] = "Ordinary Sunshine sends about \(most) Mbps at most. DuoShine sends more, if the PC's network cable does." }
 
         hdr = setup.flag(.hdr)

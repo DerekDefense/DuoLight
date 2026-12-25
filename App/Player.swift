@@ -198,17 +198,17 @@ final class Player {
         old?.cancel()
         engine.async { [weak self] in
             old?.stop()
-            var client = client, reached = false
+            var client = client
             client.stopper = stream.stopper
             do {
                 // Ask again: the PC may have started or ended a game since.
                 let info = try client.info()
                 guard info.paired else { throw PCError.notPaired }
-                reached = true
                 try stream.start(client, info: info, game: game)
                 DispatchQueue.main.async { MainActor.assumeIsolated { if self?.turn == turn { self?.info = info } } }
             } catch {
                 let words = (error as? PCError)?.message ?? (error as? StreamEnd)?.message ?? error.localizedDescription
+                let reached = stream.launched
                 DispatchQueue.main.async { MainActor.assumeIsolated { self?.failed(words, turn, reached: reached, final: (error as? PCError) == .notPaired || (error as? PCError) == .stranger) } }
             }
         }

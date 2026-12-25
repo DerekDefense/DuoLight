@@ -9,7 +9,7 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 | What | Where |
 | --- | --- |
 | Engine and core (`Kit/`): pairing with ordinary Sunshine v2026.516, game list, H.264 and HEVC at 720p and up to 120 fps, 2, 6 and 8 channels | container, with `duo-probe` |
-| 800 Mbps asked for at 60 fps: 637 Mbps of picture and its protection arrive, nothing lost. Ordinary Sunshine sends 800 Mbps at most, repair data included, so the app stops at 650 there and says so. DuoShine follows what was asked: with 1,200 a frame arrived at a rate of 935, as fast as the container could | container, with frames of noise in place of an encoder |
+| 800 Mbps asked for at 60 fps: 637 Mbps of picture and its protection arrive, nothing lost. Ordinary Sunshine sends 800 Mbps at most, repair data included, so the app stops at 780 there and says so. DuoShine follows what was asked: with 1,200 a frame arrived at a rate of 935, as fast as the container could | container, with frames of noise in place of an encoder |
 | 2% of the network's packets thrown away: 59 of 60 frames, nothing lost. 12%: 28 frames a second, and it recovers | container |
 | Changing size, speed, bitrate and protection during a stream with DuoShine, on the same connection: 11 to 190 ms, nothing lost | container |
 | Gaming Mode: DuoShine captures a real Gamescope, the game gets exactly the device's shape, and Steam gets its screen back afterwards | container, Gamescope running in software |

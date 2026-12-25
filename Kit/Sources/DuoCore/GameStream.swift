@@ -123,6 +123,11 @@ public final class GameStream: @unchecked Sendable {
         self.plan = plan; self.picture = picture; self.sound = sound; self.controller = controller; self.events = events
     }
 
+    /// Whether the PC has started the game for this stream. Until then nothing about the picture can be to blame.
+    public private(set) var launched: Bool { get { launchLock.withLock { hasLaunched } } set { launchLock.withLock { hasLaunched = newValue } } }
+    private let launchLock = NSLock()
+    private var hasLaunched = false
+
     /// Launches or resumes `game`, then connects. Blocks for a second or two. `stop()` from elsewhere ends it early.
     public func start(_ client: PCClient, info: PCInfo, game: Game) throws {
         GameStream.gate.wait()
@@ -164,6 +169,7 @@ public final class GameStream: @unchecked Sendable {
         guard answer["sessionUrl0"] != nil || answer["gamesession"] == "1" || answer["resume"] == "1" else {
             throw StreamEnd.failed("The PC didn't start the game.")
         }
+        launched = true
 
         var config = STREAM_CONFIGURATION()
         LiInitializeStreamConfiguration(&config)

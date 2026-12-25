@@ -37,9 +37,9 @@ final class VideoDecoder: PictureSink, @unchecked Sendable {
         if codec == .pyrowave {
             guard let pyro else { return true }
             let begun = GameStream.now
-            return pyro.decode(frame) { [queue] planes, facts in
+            return pyro.decode(frame) { [queue, figures] planes, facts in
                 let now = GameStream.now
-                queue.add(Picture(.separate(planes), facts: facts, fullRange: false, stamp: frame.stamp, ready: now, decode: Double(now - begun) / 1000))
+                queue.add(Picture(.separate(planes), facts: facts, fullRange: false, stamp: frame.stamp, ready: now, decode: Double(now - begun) / 1000), from: figures())
             }
         }
         if frame.isKey, !prepare(frame) { return false }
@@ -53,7 +53,7 @@ final class VideoDecoder: PictureSink, @unchecked Sendable {
                 return
             }
             let now = GameStream.now
-            self.queue.add(Picture(.buffer(image), facts: self.lock.withLock { self.facts }, fullRange: Self.isFullRange(image), stamp: frame.stamp, ready: now, decode: Double(now - begun) / 1000))
+            self.queue.add(Picture(.buffer(image), facts: self.lock.withLock { self.facts }, fullRange: Self.isFullRange(image), stamp: frame.stamp, ready: now, decode: Double(now - begun) / 1000), from: self.figures())
         }
         let broke = lock.withLock { defer { failed = false }; return failed }
         if status != noErr { Log.shared.add("Decoder: refused frame \(frame.number) (\(status))") }

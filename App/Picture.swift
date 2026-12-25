@@ -75,9 +75,11 @@ final class PictureQueue: @unchecked Sendable {
         lock.withLock { waiting = []; pacer = Pacer(style: style, fps: fps); self.figures = figures }
     }
 
-    func add(_ picture: Picture) {
+    /// From the stream with these figures. One that is on its way out may still bring some, which are counted there and not shown.
+    func add(_ picture: Picture, from source: Figures?) {
+        source?.decoded()
         lock.withLock {
-            figures?.decoded()
+            guard source === figures else { return }
             picture.time = pacer.ready(stamp: picture.stamp, at: picture.ready)
             waiting.append(picture)
             if waiting.count > 8 { waiting.removeFirst(); figures?.skipped() }

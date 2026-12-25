@@ -75,7 +75,7 @@ final class RescueTests: XCTestCase {
             final class Quiet: PictureSink, SoundSink { func start(codec: Codec, tenBit: Bool, fullColour: Bool, size: Size, fps: Int) -> Bool { true }; func take(_ frame: EncodedFrame) -> Bool { true }; func start(rate: Int, channels: Int) -> Bool { true }; func take(_ samples: UnsafePointer<Float>, frames: Int) {}; func stop() {} }
             let quiet = Quiet(), stream = GameStream(plan: Rescue().plan(.standard(for: .inner), ability: ability, pc: info), picture: quiet, sound: quiet, controller: nil) { _ in }
             let ended = expectation(description: "ended"), asked = info
-            DispatchQueue(label: "Stream").async { do { try stream.start(client, info: asked, game: Game(id: 1, name: "x")); XCTFail("it can't have started") } catch {}; stream.stop(); ended.fulfill() }
+            DispatchQueue(label: "Stream").async { do { XCTAssertFalse(stream.launched); try stream.start(client, info: asked, game: Game(id: 1, name: "x")); XCTFail("it can't have started") } catch { XCTAssertFalse(stream.launched, "a PC that says nothing hasn't started a game") }; stream.stop(); ended.fulfill() }
             Thread.sleep(forTimeInterval: 0.4)
             let begun = Date()
             stream.cancel()
