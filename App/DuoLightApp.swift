@@ -40,11 +40,6 @@ final class Front: UIHostingController<AnyView> {
         guard let front = shared, side != front.onItsSide else { return }
         front.onItsSide = side
         front.setNeedsUpdateOfSupportedInterfaceOrientations()
-        // Opened out of the laptop's position, the system leaves things upright until the device is moved.
-        if side { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
-            guard let scene = front.view.window?.windowScene, front.onItsSide, scene.effectiveGeometry.interfaceOrientation.isPortrait else { return }
-            scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { Log.shared.add("Turning: \($0.localizedDescription)") }
-        } }
         if Staging.isOn {
             func now() -> Int { front.view.window?.windowScene?.effectiveGeometry.interfaceOrientation.rawValue ?? -1 }
             let before = now()

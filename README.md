@@ -56,7 +56,7 @@ The line at the top is read from the video itself and from what the screen reall
 
 ### The Duo
 
-<img src="docs/duo-table.jpg" width="480" alt="Half folded: the game above, the dials below">
+<img src="docs/duo-table.jpg" width="400" alt="Half folded: the game above, the dials below"> <img src="docs/duo-lens.jpg" width="400" alt="Half folded: the game above, the lens on its map below">
 
 All its screens have nearly the same shape, folded or not, so a game drawn for one fits them all. Fold or unfold in the middle of a game: it moves along, and with DuoShine it is redrawn at that screen's size.
 
@@ -85,7 +85,7 @@ Connect a display and the game moves to it, at its own size, speed and HDR. The 
 - **PyroWave's speed** on these devices is unknown. The first step of [TRY-IT.md](TRY-IT.md) measures it. If it is too slow, HEVC and AV1 are not affected.
 - **HDR from Gaming Mode** works in the container, through DuoShine's own copy of Gamescope. Whether SteamOS 3.10 takes it is step 12.
 - **"One pixel for each pixel".** The simulator draws the Duo's inner screen at 2853 × 2007 and the real one has 2670 × 1878. DuoLight asks the screen itself, but whether the last step is exact can only be seen on the device.
-- **Folding** works on the simulated Duo: one game went from outside to inside, half folded and back without starting over.
+- **Folding** works on the simulated Duo: one game went from outside to inside, half folded, like a book and like a laptop, and back without starting over. Opened flat from the laptop's position, it stays upright until you turn the device: iOS wouldn't be asked there.
 - **Controllers with everything they can do, surround sound and the big display** are written to Apple's documentation and have not met the real thing.
 - **Windows** with DuoShine is the least tested part of all.
 

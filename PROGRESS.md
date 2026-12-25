@@ -64,6 +64,7 @@ Another agent read both repositories. What it found, and how each fix was checke
 
 ## Tried and dropped
 
+- Asking iOS to lay the game down when a Duo is opened flat from the laptop's position (`requestGeometryUpdate`): ignored on the simulator's inner screen. It turns with the device.
 - PyroWave on Windows: possible through a shared D3D11 texture and a shader for HDR, but it could only have been compiled, never run. An Nvidia 50 card does 4:4:4 in HEVC already.
 - Running the real `gamescope` package in the container: it wants a graphics card. `docs/duoshine.md` in DuoShine says how it runs without one.
 

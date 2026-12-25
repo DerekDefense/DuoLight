@@ -474,12 +474,15 @@ struct LensPad: View {
     @Environment(Player.self) private var player
     @State private var area = SIMD4<Float>(0, 0, 0.33, 0.33)
     @State private var from: SIMD4<Float>?
+    @State private var hint = true
 
     var body: some View {
         GeometryReader { space in
             GameSurfaceView(role: .lens, pictures: player.pictures, drawing: player.drawing)
                 .clipShape(.rect(cornerRadius: 26))
-                .overlay(alignment: .bottomLeading) { Label("Drag to look around, pinch to size", systemImage: "hand.draw").font(.caption.weight(.medium)).padding(.horizontal, 14).frame(height: 34).glassEffect().padding(14) }
+                .overlay(alignment: .bottomLeading) { if hint { Label("Drag to look around, pinch to size", systemImage: "hand.draw").font(.caption.weight(.medium)).padding(.horizontal, 14).frame(height: 34).glassEffect().padding(14).transition(.opacity) } }
+                .animation(.smooth, value: hint)
+                .task { try? await Task.sleep(for: .seconds(4)); hint = false }
                 .contentShape(.rect)
                 .gesture(DragGesture().onChanged { drag in
                     let start = from ?? area
