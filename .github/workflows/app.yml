@@ -18,16 +18,19 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - run: tools/check_on_mac.sh compile
 
+  # One after another: GitHub gives up a job that has waited 15 minutes for a Mac, and few are free at a time.
   look:
+    needs: compile
     runs-on: xcode-27
     timeout-minutes: 60
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         include:
           - device: iPhone Duo
@@ -37,7 +40,7 @@ jobs:
           - device: iPad Pro 13-inch (M5)
             stages: home tune compare display about
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       # Shorter than the job's own limit: a job that runs out of time loses its log, and the pictures with it.

@@ -14,16 +14,39 @@ permissions:
   contents: read
 
 jobs:
+  # The PC to play from: DuoShine as it is now, built for a Mac, because the simulators only run on one.
+  pc:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: DerekDefense/DuoShine
+          submodules: recursive
+          persist-credentials: false
+      - run: brew install -q cmake ninja node pkgconf icu4c@78 miniupnpc openssl@3 opus 2>&1 | tail -3
+      - run: |
+          cmake -B build -G Ninja -DBUILD_WERROR=OFF -DBUILD_DOCS=OFF -DBUILD_TESTS=OFF -DCMAKE_BUILD_TYPE=Release -DSUNSHINE_ENABLE_TRAY=OFF -DICU_ROOT="$(brew --prefix icu4c@78)" \
+            -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" -DOpus_ROOT_DIR="$(brew --prefix opus)" 2>&1 | tail -5
+          ninja -C build 2>&1 | grep -E 'error|FAILED|^\[[0-9]+/[0-9]+\] Linking CXX executable' | head -60
+          cpack -G DragNDrop --config build/CPackConfig.cmake | tail -3 && mkdir out && cp build/cpack_artifacts/*.dmg out/pc.dmg
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with: { name: pc, path: out }
+
   record:
+    needs: pc
     runs-on: xcode-27
     timeout-minutes: 70
     strategy:
       fail-fast: false
+      max-parallel: 1
       matrix:
         device: ["iPhone Duo", "iPad Pro 13-inch (M5)"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with: { name: pc, path: pc }
       - timeout-minutes: 60
-        run: tools/traffic/traffic_on_mac.sh "${{ matrix.device }}"
+        run: tools/traffic/traffic_on_mac.sh "${{ matrix.device }}" pc/pc.dmg

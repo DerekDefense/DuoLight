@@ -8,6 +8,8 @@ It works with ordinary [Sunshine](https://github.com/LizardByte/Sunshine). With 
 
 > **How far it is.** The streaming part has played from real Sunshine and DuoShine in a Linux container. The app has been seen on Apple's simulators only, never on a real Duo or iPad, and never with a real game. All pictures here are from there: the Duo's inner screen, unfolded, and an iPad Pro, both with the built-in scene. [TRY-IT.md](TRY-IT.md) is the 15 minutes that settle the rest, and [below](#candidly) is what I'm least sure of.
 
+**[Can I trust it?](TRUST.md)** What it is made from, whom it talks to, and what can't be known.
+
 ## From nothing to playing
 
 **You need** a Mac with Xcode 27.1, an iPhone Duo or iPad Pro with iOS 27.1, and a PC with Sunshine or DuoShine on the same network.

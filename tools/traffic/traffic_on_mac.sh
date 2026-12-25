@@ -1,22 +1,22 @@
 #!/bin/bash
 # Runs on a GitHub Mac: records every connection of the whole machine while DuoLight is used in a simulator (Walk/Walk.swift),
-# then says who talked to whom (read_traffic.py).   traffic_on_mac.sh "DEVICE"
-# The test PC is Sunshine's own Mac version on the same Mac. Three witnesses that don't depend on each other: the packets, with
+# then says who talked to whom (read_traffic.py).   traffic_on_mac.sh "DEVICE" [DUOSHINE.dmg]
+# The test PC is on the same Mac: DuoShine built for it, or without that Sunshine's own Mac version. Three witnesses that don't depend on each other: the packets, with
 # the process each belongs to (tcpdump); the app's open sockets, looked at all the time (lsof); and the Mac's name service,
 # through which every program there looks up names.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 say() { echo "[${SECONDS}s] $*"; }
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-device=$1 w=/tmp/duolight-walk t=$PWD/traffic; rm -rf $w; mkdir -p $w "$t"
+device=$1 dmg=${2:-} w=/tmp/duolight-walk t=$PWD/traffic; rm -rf $w; mkdir -p $w "$t"
 [[ $device != *Duo* ]] || touch $w/folds
 part() { printf '%s\t%s\n' "$(perl -MTime::HiRes=time -e 'printf "%.3f", time')" "$1" >>$w/parts; say "PART $1"; }
 
 # --- the test PC
 sunshine=v2026.516.143833 sum=ab31ad716117b913c6aab104268e820595c0baf89b319fd3b75d34c9ae8ddd1e
-curl -fsSL -o pc.dmg "https://github.com/LizardByte/Sunshine/releases/download/$sunshine/Sunshine-macOS-arm64.dmg" && echo "$sum  pc.dmg" | shasum -a 256 -c || exit 1
+if [[ -n $dmg ]]; then cp "$dmg" pc.dmg; else curl -fsSL -o pc.dmg "https://github.com/LizardByte/Sunshine/releases/download/$sunshine/Sunshine-macOS-arm64.dmg" && echo "$sum  pc.dmg" | shasum -a 256 -c || exit 1; fi
 hdiutil attach -nobrowse -readonly -mountpoint /tmp/pc-image pc.dmg >/dev/null && cp -R /tmp/pc-image/Sunshine.app /tmp/Sunshine.app && hdiutil detach /tmp/pc-image >/dev/null
-xattr -cr /tmp/Sunshine.app; mkdir -p /tmp/pc
+xattr -cr /tmp/Sunshine.app; [[ -z $dmg ]] || codesign --force --deep -s - /tmp/Sunshine.app; mkdir -p /tmp/pc
 printf '%s\n' 'sunshine_name = Test PC' 'encoder = software' 'upnp = disabled' 'origin_web_ui_allowed = pc' 'min_log_level = 1' 'file_state = /tmp/pc/state.json' 'credentials_file = /tmp/pc/state.json' 'log_path = /tmp/pc/sunshine.log' >/tmp/pc/sunshine.conf
 pc=$(ls /tmp/Sunshine.app/Contents/MacOS/* | head -1)
 "$pc" /tmp/pc/sunshine.conf --creds trial trial >/tmp/pc/creds.log 2>&1
@@ -78,7 +78,9 @@ helper() { # does what the walk asks for
 		while IFS=$'\t' read -r n what; do
 			((n > done)) || continue
 			case $what in
-			"pin "*) curl -sSk -u trial:trial -H 'Content-Type: application/json' -d "{\"pin\":\"${what#pin }\",\"name\":\"walk\"}" https://127.0.0.1:47990/api/pin; echo ;;
+			"pin "*) # DuoShine wants to know which of the waiting devices is meant; Sunshine of May takes the only one
+				who=$(curl -sk -u trial:trial https://127.0.0.1:47990/api/pin | python3 -c 'import json, sys; print(json.load(sys.stdin)["pairings"][0]["id"])' 2>/dev/null)
+				curl -sSk -u trial:trial -H 'Content-Type: application/json' -d "{\"pin\":\"${what#pin }\",\"name\":\"walk\",\"pairing_id\":\"$who\"}" https://127.0.0.1:47990/api/pin; echo ;;
 			"fold "*) duo ${what#fold }; echo ;;
 			"picture "*) picture "${what#picture }"; xcrun simctl spawn "$id" true 2>/dev/null ;;
 			esac

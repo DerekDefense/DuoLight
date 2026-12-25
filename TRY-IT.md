@@ -1,5 +1,7 @@
 # Try it: 15 minutes
 
+Before you install anything: [Can I trust it?](TRUST.md) says what was checked and what wasn't.
+
 What only your machines can answer. Do the parts in order: each is useful even if you stop there. If something fails, note the number, tap **ⓘ, Read the report** in the app, and carry on with the next.
 
 Have ready: the iPhone Duo, the iPad, a controller, the SteamOS PC with a game that has HDR, and the USB-C display.
@@ -39,13 +41,13 @@ With the Sunshine you have, before installing anything.
 
 8. **Install.** Turn your present Sunshine off ([how](https://github.com/DerekDefense/DuoShine#steamos); it can stay installed). In Desktop Mode, in Konsole:
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/DerekDefense/DuoShine/main/steamos/install.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/DerekDefense/DuoShine/v1.0.0/steamos/install.sh | bash
    ```
    DuoLight then shows a new PC beside the old one, because DuoShine has an identity of its own. Pair it: choose it, and type its four digits as `duoshine pair 1234` in the same Konsole. The old one stays silent; the menu at the top left can forget it. Return to Gaming Mode.
 9. **Does the game take the Duo's shape?** Play. There should be no black bars, on the inner and on the outer screen. Fold while playing. (If Gaming Mode restarts when you fold, that is a known fault of SteamOS's Gamescope. DuoShine works around it and hasn't touched it in 360 folds; please tell the next agent.)
 10. **Change without a gap.** Turn **Detail** and **Sharpness** while something moves. The picture should not stop.
 11. **PyroWave.** Detail, then the finer knobs, then **Codec: PyroWave**, with **Full colour** on. **Detail** then jumps to 500 Mbps, which it needs, and remembers that apart from the other codecs. Does it stay smooth? What do the ms at the top say, next to HEVC?
-12. **HDR.** *This is the second big question.* Switch to Desktop Mode, and in Konsole: `duoshine screen on`. It fetches its own Gamescope and says *Ready*. Then **Return to Gaming Mode**. From here on the TV stays dark. After about 20 seconds open the PC in DuoLight and play. Turn on HDR in Steam's display settings and in the game. The strip should say **HDR**. (With Decky, the switch *A screen for your device* does the same from inside Gaming Mode.)
+12. **HDR.** *This is the second big question.* Switch to Desktop Mode, and in Konsole: `duoshine screen on`. It says *Ready*. Then **Return to Gaming Mode**. From here on the TV stays dark. After about 20 seconds open the PC in DuoLight and play. Turn on HDR in Steam's display settings and in the game. The strip should say **HDR**. (With Decky, the switch *A screen for your device* does the same from inside Gaming Mode.)
 
     If the TV shows Gaming Mode after all, it didn't work and went back by itself: `duoshine screen` in Desktop Mode says why.
 13. **Back.** Restart the PC from Steam's menu on the device. The TV must have Gaming Mode as before. If nothing is left to press, hold the PC's power button: a restart always brings the TV back.
@@ -61,4 +63,4 @@ With the Sunshine you have, before installing anything.
 
 Paste into a new session: which numbers failed, the text of **ⓘ, Read the report** from the Duo and the iPad (read it first; it has no names, addresses or keys in it), and what `duoshine check` printed.
 
-If you have a minute for Windows: [DuoShine's README](https://github.com/DerekDefense/DuoShine#windows) says how. Nothing of that part has been tried.
+If you have a minute for Windows: [DuoShine's README](https://github.com/DerekDefense/DuoShine#windows) says how. Nothing of that part has been tried or checked, so don't use it on a PC that matters to you.

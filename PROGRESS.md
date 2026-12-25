@@ -4,6 +4,22 @@ What is true now, for whoever carries on. "Container": seen working on Linux her
 
 Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com/DerekDefense/DuoShine); its own state is in `docs/duoshine.md` there.
 
+## The check before installing (25 December 2026)
+
+The owner asked for good reasons to trust both before they go on their devices. The answer for them is [TRUST.md](TRUST.md), the recordings are in [docs/traffic.md](docs/traffic.md). **Their rule for this: no attacks.** No code that crashes, breaks into or abuses anything, not even our own old version to prove a fix. For Sunshine's security fixes, Sunshine's own code and tests, and nothing beyond.
+
+| Part | State |
+| --- | --- |
+| 1. Sunshine's six fixes compared, its tests run, the App run green | compared, and nothing was lost except two of Sunshine's tests, which are in now. 357 of its tests pass on GitHub (DuoShine run 51780300592), 7 need hardware or Windows. App run 51773289824: three of four jobs green, the last is running |
+| 2. DuoLight's traffic, recorded on GitHub's Macs (`tools/traffic/`, workflow *Traffic*) | the first recording is running (run 51779602302), with ordinary Sunshine as the PC. The next uses DuoShine built for a Mac |
+| 3. DuoShine's traffic (`scripts/duoshine/record_traffic.sh` there) | recorded once; the check of it had a mistake of its own, mended. Running again (DuoShine run 51783033468) |
+| 4. `duoshine extras hdr` removed | done; an update takes the right away, tried in the container |
+| 5. Numbered releases, `duoshine update` asks, checksums in the source, attestations, pinned actions | written, and the installer and `duoshine update` tried in the container. No release has been published yet: do it last, as `docs/duoshine.md` says |
+| 6. The freeze at the end of a game | found and fixed: two threads used PulseAudio's connection at once. 24 of 24 sessions clean since, 2 of 4 before |
+| 7. [TRUST.md](TRUST.md) and the other documents | TRUST.md needs the recordings' results; `docs/traffic.md` is not written yet |
+
+Borrowed parts are compared with their makers' by `tools/compare_parts.sh`: all the same, except 36 marked lines in the engine.
+
 ## Works, and where that was seen
 
 | What | Where |
@@ -17,7 +33,7 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 | PyroWave from PC to engine, 4:4:4 10-bit | container |
 | Settings, dials, notes, header reading, frame pacing, report scrubbing, what is tried next when a stream fails, leaving while a PC is silent, sound channels that stay together | `swift test` in `Kit/` |
 | `duoshine screen` with SteamOS's own session files under a real systemd: on, off, a Gamescope that hangs, breaks or keeps ending, Desktop Mode | container and GitHub, `scripts/duoshine/try_session.sh` in DuoShine; Gamescope, Steam and the login screen are stand-ins |
-| The published DuoShine package on the newest Arch Linux with a real Gamescope 3.17.4: pairs, plays, changes size in the middle, puts everything back | GitHub, on every change to DuoShine |
+| The DuoShine package on the newest Arch Linux with a real Gamescope 3.17.4: pairs, plays, changes size in the middle, puts everything back | GitHub, on every change to DuoShine |
 | Folding over and over: 200 folds in one game (HEVC), 80 each with PyroWave and on DuoShine's own HDR screen, no picture missing | container; 40 more on GitHub on every change to DuoShine |
 | Mouse, click and a PlayStation 5 controller from `duo-probe` arrive in a game inside DuoShine's own Gamescope | GitHub, on every change to DuoShine, with real virtual devices |
 | The app builds for real devices, release configuration | GitHub's Macs |
@@ -47,7 +63,7 @@ cd Kit && swift build && swift test
 .build/debug/duo-probe play 127.0.0.1 codec=hevc speed=60 seconds=5
 ```
 
-A push that touches `App/`, `Kit/` or the workflow cancels a Mac run that is still waiting, so gather changes first. Runs are sometimes given up by GitHub after 15 minutes of waiting ("not acquired by Runner"); push again.
+A push that touches `App/`, `Kit/` or the workflow cancels a Mac run that is still waiting, so gather changes first. GitHub gives up a job that has waited 15 minutes for a Mac ("not acquired by Runner"), and few are free at a time, so the jobs go one after another; start the lost ones again with `gh api -X POST repos/DerekDefense/DuoLight/actions/runs/RUN/rerun-failed-jobs`.
 
 ## A review, and what came of it
 
