@@ -96,6 +96,6 @@ struct RootView: View {
         .animation(.smooth(duration: 0.35), value: player.phase == .idle)
         .background(.black)
         .onChange(of: onItsSide, initial: true) { Delegate.turn(onItsSide) }
-        .onHingeChange { _, new in model.hinge = new.hinge.map { $0.status == .closed ? .closed : $0.status == .partiallyOpen ? .half : .open } }
+        .onHingeChange { _, new in model.fold(to: new.hinge.map { $0.status == .closed ? .closed : $0.status == .partiallyOpen ? .half : .open }) }
     }
 }

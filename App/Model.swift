@@ -20,7 +20,14 @@ final class Model {
     private(set) var answers: [String: Answer] = [:]
     private(set) var pairing = Pairing.none
     private(set) var networkRefused = false
-    var hinge: Hinge?
+    private(set) var hinge: Hinge?
+    @ObservationIgnored private var folding: Task<Void, Never>?
+    /// Opening and closing pass through half folded. Only a Duo that stays there is meant to be.
+    func fold(to new: Hinge?) {
+        folding?.cancel()
+        guard new == .half, hinge != .half else { hinge = new; return }
+        folding = Task { try? await Task.sleep(for: .milliseconds(450)); if !Task.isCancelled { hinge = .half } }
+    }
     var bigDisplay = false
     var lastGame: [String: Int] { didSet { Saved.write(lastGame, "last") } }
 
