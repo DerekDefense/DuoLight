@@ -69,7 +69,18 @@ final class Walk: XCTestCase {
 
         part("finding the PC")
         let pair = app.buttons["Pair"].firstMatch
-        if !pair.waitForExistence(timeout: 40) { miss("the PC wasn't found") }
+        if !pair.waitForExistence(timeout: 40) {
+            miss("the PC wasn't found by itself")
+            ask("picture found")
+            // The way for whoever has a network that doesn't let PCs announce themselves
+            press("Enter its address")
+            let field = app.textFields.firstMatch
+            if field.waitForExistence(timeout: 10), let address = try? String(contentsOf: folder.appending(path: "address"), encoding: .utf8) {
+                field.tap(); field.typeText(address.trimmingCharacters(in: .whitespacesAndNewlines))
+                press("Add")
+            }
+            guard pair.waitForExistence(timeout: 30) else { miss("the PC can't be reached"); return finish() }
+        }
         ask("picture found")
 
         part("pairing")
@@ -131,6 +142,10 @@ final class Walk: XCTestCase {
         part("the app is closed")
         app.terminate()
         rest(5)
+        finish()
+    }
+
+    private func finish() {
         add(missed.isEmpty ? "nothing" : missed.joined(separator: "\n"), to: "missed")
         XCTAssert(missed.isEmpty, missed.joined(separator: "; "))
     }

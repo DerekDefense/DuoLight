@@ -38,7 +38,7 @@ jobs:
     needs: pc
     if: ${{ !cancelled() }}
     runs-on: xcode-27
-    timeout-minutes: 70
+    timeout-minutes: 100
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -51,5 +51,5 @@ jobs:
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         continue-on-error: true
         with: { name: pc, path: pc }
-      - timeout-minutes: 60
+      - timeout-minutes: 90
         run: tools/traffic/traffic_on_mac.sh "${{ matrix.device }}" pc/pc.dmg

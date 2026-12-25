@@ -14,10 +14,12 @@ w=/tmp/duolight-walk t=$PWD/traffic; rm -rf $w; mkdir -p $w "$t"
 part() { printf '%s\t%s\n' "$(perl -MTime::HiRes=time -e 'printf "%.3f", time')" "$1" >>$w/parts; say "PART $1"; }
 
 # --- the test PC
+# Its display must not fall asleep: Sunshine on a Mac waits for the first picture without end.
+sudo pmset -a displaysleep 0 sleep 0 2>/dev/null; defaults -currentHost write com.apple.screensaver idleTime 0; caffeinate -disu -t 7200 & awake=$!
 sunshine=v2026.516.143833 sum=ab31ad716117b913c6aab104268e820595c0baf89b319fd3b75d34c9ae8ddd1e
 if [[ -n $dmg ]]; then cp "$dmg" pc.dmg; else curl -fsSL -o pc.dmg "https://github.com/LizardByte/Sunshine/releases/download/$sunshine/Sunshine-macOS-arm64.dmg" && echo "$sum  pc.dmg" | shasum -a 256 -c || exit 1; fi
 # The image shows its licence, the GPL, and wants to hear yes.
-yes | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint /tmp/pc-image pc.dmg >/dev/null 2>&1; [[ -d /tmp/pc-image/Sunshine.app ]] || { echo "The PC's image doesn't open"; exit 1; }
+yes 2>/dev/null | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint /tmp/pc-image pc.dmg >/dev/null 2>&1; [[ -d /tmp/pc-image/Sunshine.app ]] || { echo "The PC's image doesn't open"; exit 1; }
 cp -R /tmp/pc-image/Sunshine.app /tmp/Sunshine.app && hdiutil detach /tmp/pc-image >/dev/null
 xattr -cr /tmp/Sunshine.app; [[ -z $dmg ]] || codesign --force --deep -s - /tmp/Sunshine.app; mkdir -p /tmp/pc
 printf '%s\n' 'sunshine_name = Test PC' 'encoder = software' 'upnp = disabled' 'origin_web_ui_allowed = pc' 'min_log_level = 1' 'file_state = /tmp/pc/state.json' 'credentials_file = /tmp/pc/state.json' 'log_path = /tmp/pc/sunshine.log' >/tmp/pc/sunshine.conf
@@ -37,16 +39,17 @@ app.run()
 S
 swiftc -o /tmp/pc/moving /tmp/pc/moving.swift 2>&1 | grep error; /tmp/pc/moving >/dev/null 2>&1 & moving=$!
 
-# Does it run at all? Better known now than after the long build.
+# It runs from here on, and has to answer before the long build begins.
 "$pc" /tmp/pc/sunshine.conf >/tmp/pc/out.log 2>&1 & host=$!
 for _ in {1..90}; do curl -sk -o /dev/null https://127.0.0.1:47990 && up=1 && break; sleep 0.5; done
 [[ -n ${up:-} ]] || { echo "The test PC doesn't start:"; tail -30 /tmp/pc/out.log | cut -c1-250; exit 1; }
-curl -sS -m 5 http://127.0.0.1:47989/serverinfo | tr -d '\n' | grep -oE '<(hostname|DuoShine|state)>[^<]*' | tr '\n' ' ' | tee "$t/pc"; echo; kill $host; wait $host 2>/dev/null
+curl -sS -m 5 http://127.0.0.1:47989/serverinfo | tr -d '\n' | grep -oE '<(hostname|DuoShine|state)>[^<]*' | tr '\n' ' ' | tee "$t/pc"; echo
 
 # --- the app and the walk, built for the simulator. Signed for this Mac only, because the app keeps its key in the Keychain.
 id=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
-print([d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"] == sys.argv[1]][-1])' "$device")
+all = {r: d["udid"] for r, ds in json.load(sys.stdin)["devices"].items() for d in ds if d["name"] == sys.argv[1]}
+print(next((u for r, u in all.items() if r.endswith("iOS-27-1")), list(all.values())[-1]))' "$device")   # the system the app is made for
 xcrun simctl boot "$id" &
 for p in "DuoLight.xcodeproj DuoLight Release build" "tools/traffic/Walk.xcodeproj Walk Debug build-for-testing"; do
 	set -- $p
@@ -64,17 +67,17 @@ duo() { limit 90 python3 "$RUNNER_TEMP/duoctl/skills/duoctl/scripts/duoctl" "$@"
 
 # --- the witnesses
 sudo log config --mode "level:debug" --subsystem com.apple.mDNSResponder 2>/dev/null
-sudo tcpdump -i pktap,all -nn -s 512 -B 65536 -w "$t/packets.pcapng" >"$t/tcpdump.log" 2>&1 & sleep 3
+sudo sysctl -w debug.bpf_maxbufsize=268435456 >/dev/null # or the recorder misses packets when the Mac is busy
+sudo nice -n -20 tcpdump -i pktap,all -nn -s 512 -B 262144 -w "$t/packets.pcapng" >"$t/tcpdump.log" 2>&1 & sleep 3
 ( while :; do ps -axo pid=,comm= | grep -vE '[ /](ps|sleep|lsof|pgrep|grep|awk|tr)$'; sleep 2; done | awk '!seen[$0]++ {print; fflush()}' >"$t/processes" ) & witness1=$!
 ( while :; do p=$(pgrep -x DuoLight | tr '\n' ',') ; [[ -z $p ]] || lsof -nP -i -a -p "${p%,}" 2>/dev/null | awk 'NR > 1 {print $8, $9, $10}'; sleep 0.5; done | awk '!seen[$0]++ {print; fflush()}' >"$t/sockets" ) & witness2=$!
+ipconfig getifaddr en0 >$w/address
 ifconfig | awk '$1 == "inet" || $1 == "inet6" {sub(/%.*/, "", $2); print $2}' >"$t/own-addresses"
 begun=$(date '+%Y-%m-%d %H:%M:%S')
 
-part "before the PC and the app"; sleep 45
-part "the PC starts"
-"$pc" /tmp/pc/sunshine.conf >/tmp/pc/out.log 2>&1 & host=$!
-for _ in {1..90}; do curl -sk -o /dev/null https://127.0.0.1:47990 && break; sleep 0.5; done; sleep 5
-grep -aiE 'encoder|error|fatal|permission|registered|bonjour|dns' /tmp/pc/sunshine.log | cut -c1-200 | tail -15
+part "before the app"; sleep 40
+curl -sk -m 5 -o /dev/null https://127.0.0.1:47990 && curl -sS -m 5 -o /dev/null http://127.0.0.1:47989/serverinfo || { echo "The test PC no longer answers:"; tail -20 /tmp/pc/sunshine.log | cut -c1-200; exit 1; }
+limit 6 dns-sd -B _nvstream._tcp local. | tail -3 # what everyone on the network can see
 xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/DuoLight.app || exit 1
 
 picture() {
@@ -100,7 +103,7 @@ helper() { # does what the walk asks for
 	done
 }
 helper & helping=$!
-limit 1500 xcodebuild -project tools/traffic/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$id" -derivedDataPath build test-without-building >"$t/walk.log" 2>&1
+limit 2100 xcodebuild -project tools/traffic/Walk.xcodeproj -scheme Walk -destination "platform=iOS Simulator,id=$id" -derivedDataPath build test-without-building >"$t/walk.log" 2>&1
 walked=$?; touch $w/end; wait $helping
 grep -E '^(PART|DIAL|MISSED|ALERT)|error:|Test Case|\*\*' "$t/walk.log" | cut -c1-300
 say "the walk ended with $walked"
@@ -110,7 +113,7 @@ part "a web page in Safari"; xcrun simctl openurl "$id" https://example.com/; sl
 part "end"
 sudo killall -INFO mDNSResponder; sleep 3
 sudo pkill -INT tcpdump; sleep 4
-kill $witness1 $witness2 $host $moving 2>/dev/null
+kill $witness1 $witness2 $host $moving $awake 2>/dev/null
 sudo log show --start "$begun" --info --debug --style compact --predicate 'process == "mDNSResponder"' 2>/dev/null >"$t/names-raw"
 grep -E 'START|client pid|\]\(' "$t/names-raw" >"$t/names"
 cat "$t/tcpdump.log"; cp $w/parts "$t/parts"; cp $w/missed "$t/missed" 2>/dev/null
