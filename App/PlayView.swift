@@ -119,7 +119,7 @@ struct PlayView: View {
                 Text(ask.words).font(.title3).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 14) {
                     BigButton(ask.yes, "play.fill") { player.closeAndPlay() }
-                    SmallButton("Keep it", .back) { leave() }
+                    SmallButton(ask.no, .back) { leave() }
                 }
             }
             .foregroundStyle(.white).padding(30).frame(maxWidth: 560).glassEffect(.regular, in: .rect(cornerRadius: 34)).padding(24)

@@ -130,7 +130,7 @@ struct HomeView: View {
                     headline(ask.title, ask.words)
                     HStack(spacing: 14) {
                         BigButton(ask.yes, "stop.fill") { close(game, on: pc) }
-                        SmallButton("Keep it", .back) { asking = nil }
+                        SmallButton(ask.no, .back) { asking = nil }
                     }
                 } else if games.indices.contains(chosen) {
                     let game = games[chosen], open = model.running(pc), running = open?.id == game.id
