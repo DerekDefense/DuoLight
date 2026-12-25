@@ -27,6 +27,12 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 
 HDR and 120 Hz on a real screen, decoding speed on real devices, controllers and their extras, folding a real Duo, a display on the iPad's USB-C, real Wi-Fi, a real SteamOS, a real graphics card on the PC, Windows. [TRY-IT.md](TRY-IT.md) goes through the ones that matter.
 
+## Next
+
+1. What the owner reports from [TRY-IT.md](TRY-IT.md). First PyroWave's times and HDR out of Gaming Mode: they decide which codec to recommend and whether DuoShine's own screen is worth its dark TV.
+2. If HDR works there: a game that draws in HDR itself, and what brightness it should be told (`DUOSHINE_HDR`, 1,000 nits now).
+3. PyroWave on Windows, if it proves its worth on SteamOS.
+
 ## Where things are
 
 - `App/`: the app. `Model.swift` holds the state and the `-stage` switches used for screenshots, `Player.swift` runs a stream, `GameView.swift` and `Shaders.metal` draw it, `Deck.swift` is the tuning.
@@ -67,7 +73,6 @@ Another agent read both repositories. What it found, and how each fix was checke
 - Asking iOS to lay the game down when a Duo is opened flat from the laptop's position (`requestGeometryUpdate`): ignored on the simulator's inner screen. It turns with the device.
 - PyroWave on Windows: possible through a shared D3D11 texture and a shader for HDR, but it could only have been compiled, never run. An Nvidia 50 card does 4:4:4 in HEVC already.
 - Running the real `gamescope` package in the container: it wants a graphics card. `docs/duoshine.md` in DuoShine says how it runs without one.
-
 - Frame pacing by always showing the newest frame: uneven in 48% of steps in a simulation. What is there now holds a steady lag and was even in all of them.
 - Buffers of the engine's size at every bitrate: 29 ms at 800 Mbps. Now 60 ms at any.
 - SwiftUI's own window: once a game had asked it for landscape, it never turned upright again, so the laptop's position was out of reach. The window and its controller are now made by hand (`DuoLightApp.swift`).
