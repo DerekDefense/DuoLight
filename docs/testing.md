@@ -44,7 +44,7 @@ Automated tests run on simulators and test PCs. The points below need real hardw
 | `duoshine screen on`, HDR on in Steam and in the game | the status strip shows HDR |
 | Restart the PC afterwards | the TV shows Gaming Mode as before |
 
-DuoShine's own [notes](https://github.com/DerekDefense/DuoShine/blob/main/docs/duoshine.md) cover the PC side.
+[DuoShine](https://github.com/DerekDefense/DuoShine)'s own documentation covers the PC side.
 
 ## Open: external display on iPad
 
