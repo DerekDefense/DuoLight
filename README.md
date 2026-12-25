@@ -6,7 +6,7 @@ Plays the games on your PC on an iPhone Duo and an iPad Pro, in the best picture
 
 It works with ordinary [Sunshine](https://github.com/LizardByte/Sunshine). With its partner on the PC, [DuoShine](https://github.com/DerekDefense/DuoShine), games take the exact shape of the screen you are on, settings change without a gap, and PyroWave is there to try.
 
-> **How far it is.** The streaming part has played from real Sunshine and DuoShine in a Linux container. The app has been seen on Apple's simulators only, never on a real Duo or iPad, and never with a real game. [TRY-IT.md](TRY-IT.md) is the 15 minutes that settle the rest, and [below](#candidly) is what I'm least sure of.
+> **How far it is.** The streaming part has played from real Sunshine and DuoShine in a Linux container. The app has been seen on Apple's simulators only, never on a real Duo or iPad, and never with a real game. All pictures here are from there: the Duo's inner screen, unfolded, and an iPad Pro, both with the built-in scene. [TRY-IT.md](TRY-IT.md) is the 15 minutes that settle the rest, and [below](#candidly) is what I'm least sure of.
 
 ## From nothing to playing
 
@@ -85,7 +85,8 @@ Connect a display and the game moves to it, at its own size, speed and HDR. The 
 - **PyroWave's speed** on these devices is unknown. The first step of [TRY-IT.md](TRY-IT.md) measures it. If it is too slow, HEVC and AV1 are not affected.
 - **HDR from Gaming Mode** works in the container, through DuoShine's own copy of Gamescope. Whether SteamOS 3.10 takes it is step 12.
 - **"One pixel for each pixel".** The simulator draws the Duo's inner screen at 2853 × 2007 and the real one has 2670 × 1878. DuoLight asks the screen itself, but whether the last step is exact can only be seen on the device.
-- **Folding, controllers with everything they can do, surround sound and the big display** are written to Apple's documentation and have not met the real thing.
+- **Folding** works on the simulated Duo: one game went from outside to inside, half folded and back without starting over.
+- **Controllers with everything they can do, surround sound and the big display** are written to Apple's documentation and have not met the real thing.
 - **Windows** with DuoShine is the least tested part of all.
 
 ## Licence
