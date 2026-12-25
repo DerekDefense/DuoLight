@@ -19,6 +19,7 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 | `duoshine screen` with SteamOS's own session files under a real systemd: on, off, a Gamescope that hangs, breaks or keeps ending, Desktop Mode | container, `scripts/duoshine/try_session.sh` in DuoShine; Gamescope, Steam and the login screen are stand-ins |
 | The published DuoShine package on the newest Arch Linux with a real Gamescope 3.17.4: pairs, plays, changes size in the middle, puts everything back | GitHub, on every change to DuoShine |
 | The app builds for real devices, release configuration | GitHub's Macs |
+| One game on a simulated Duo that is really folded: closed, opened, half folded, opened, closed. It never starts over, and each screen gets its own size and setup | simulator, unfolded with duoctl (`tools/fold_on_mac.sh`), pictures and the app's own words |
 | The app on the iPad Pro simulator: home, the sample scene (HEVC 4:4:4 10-bit HDR), the dials, the split line, the speed check | simulator, looked at in pictures |
 
 ## Nobody yet

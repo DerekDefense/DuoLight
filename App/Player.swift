@@ -253,7 +253,10 @@ final class Player {
     func shown(on screen: Screen, pixels: Size, hertz: Int, hdr: Bool) {
         let moved = screen != self.screen
         self.screen = screen
-        ability.pixels = Size(max(pixels.width, pixels.height), min(pixels.width, pixels.height))
+        if screen == .table, pixels.height > pixels.width {
+            // Held like a book, the game has one upright half: as wide as that, in the screen's own shape.
+            ability.pixels = Size(pixels.width, pixels.width * pixels.width / pixels.height)
+        } else { ability.pixels = Size(max(pixels.width, pixels.height), min(pixels.width, pixels.height)) }
         ability.hertz = hertz; ability.hdr = hdr
         if moved { applyLocal() }
         if Staging.isOn { print("SCREEN \(screen.rawValue) \(pixels.text) at \(hertz) Hz, detail \(Int(setup.number(.megabits)))") }

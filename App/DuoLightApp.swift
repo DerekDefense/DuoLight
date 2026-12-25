@@ -37,8 +37,10 @@ final class Delegate: NSObject, UIApplicationDelegate {
         guard side != onItsSide else { return }
         onItsSide = side
         for case let scene as UIWindowScene in UIApplication.shared.connectedScenes where scene.session.role == .windowApplication {
-            scene.keyWindow?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
-            if side { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscape)) { Log.shared.add("Turning: \($0.localizedDescription)") } }
+            for window in scene.windows { window.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations() }
+            // A wish stays until the next one, so letting go is a wish too.
+            scene.requestGeometryUpdate(.iOS(interfaceOrientations: side ? .landscape : .all)) { Log.shared.add("Turning: \($0.localizedDescription)") }
+            if Staging.isOn { print("TURN \(side ? "on its side" : "free"), now \(scene.effectiveGeometry.interfaceOrientation.rawValue), \(scene.windows.count) windows") }
         }
     }
     func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask { Self.onItsSide ? .landscape : .all }

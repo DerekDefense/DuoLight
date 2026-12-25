@@ -185,7 +185,9 @@ struct DeckOverlay: View {
         .padding(.horizontal, 16).padding(.vertical, 14)
         // In the middle of the picture, whatever side the camera is on.
         .overlay(alignment: .top) { TruthStrip().padding(.top, 14).frame(maxWidth: .infinity).ignoresSafeArea(edges: .horizontal) }
-        .background { LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false) }
+        .frame(maxWidth: .infinity)
+        // Makes the words readable. Not while colours are being judged.
+        .background { if deck.comparison == nil { LinearGradient(colors: [.black.opacity(0.35), .clear, .clear, .black.opacity(0.55)], startPoint: .top, endPoint: .bottom).ignoresSafeArea().allowsHitTesting(false).transition(.opacity) } }
     }
 }
 

@@ -38,6 +38,7 @@ start() { # stage
 say "as it starts: $(duo state)"
 say "opening: $(duo open --duration 1 || echo ' IT DID NOT OPEN')"
 start home; picture inner-home
+say "turning the home screen: $(duo rotate portrait || echo ' IT DID NOT TURN')"; picture inner-home-upright; duo rotate landscape >/dev/null
 start tune; picture inner-tune
 start compare; picture inner-compare 6
 
@@ -49,7 +50,7 @@ for step in "closed:close" "open:open" "half-book:hinge 110" "half-laptop:rotate
 	say "$name: $(duo ${step#*:} || echo ' THIS STEP FAILED')"
 	picture "fold-$name" 4
 done
-echo "--- what the app said"; grep -E '^(FOLD|SCREEN|SAMPLE)' app.log
+echo "--- what the app said"; grep -E '^(FOLD|SCREEN|SAMPLE|TURN)' app.log
 crash=$(ls -t ~/Library/Logs/DiagnosticReports/DuoLight* 2>/dev/null | head -1)
 [[ -z $crash ]] || { say "it crashed"; head -c 6000 "$crash"; }
 true

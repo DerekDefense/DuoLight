@@ -25,9 +25,13 @@ final class Model {
     /// Opening and closing pass through half folded. Only a Duo that stays there is meant to be.
     func fold(to new: Hinge?) {
         folding?.cancel()
+        guard new != hinge else { return }
+        guard new == .half else { settle(new); return }
+        folding = Task { try? await Task.sleep(for: .milliseconds(600)); if !Task.isCancelled { settle(.half) } }
+    }
+    private func settle(_ new: Hinge?) {
         if Staging.isOn { print("FOLD \(new.map { "\($0)" } ?? "none")") }
-        guard new == .half, hinge != .half else { hinge = new; return }
-        folding = Task { try? await Task.sleep(for: .milliseconds(450)); if !Task.isCancelled { hinge = .half } }
+        hinge = new
     }
     var bigDisplay = false
     var lastGame: [String: Int] { didSet { Saved.write(lastGame, "last") } }
