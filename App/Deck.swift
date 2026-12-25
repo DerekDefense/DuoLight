@@ -159,7 +159,7 @@ final class Deck {
         if name == "play" { close() }
         if name == "compare" { dial = 3; knob = 1; Task { try? await Task.sleep(for: .seconds(3)); compare(.halfColour) } }
         if name == "table" { show(); page = .lens }
-        if name == "tabletune" { show(); page = .tune; dial = 3 }
+        if name == "tabletune" || name == "display" { show(); page = .tune; dial = 3 }
     }
 }
 

@@ -181,7 +181,7 @@ final class Model {
     }
 }
 
-/// `-stage home|pair|play|tune|compare|table|about|checks` (or `first`: a PC that never answers) shows a screen without a PC, for taking pictures on a simulator.
+/// `-stage home|pair|play|tune|compare|table|about|checks` (or `display`: an iPad while a big display has the game; `first`: a PC that never answers) shows a screen without a PC, for taking pictures on a simulator.
 enum Staging {
     static let name: String? = UserDefaults.standard.string(forKey: "stage")
     static var isOn: Bool { name != nil }
@@ -192,7 +192,8 @@ enum Staging {
         var info = PCInfo(); info.id = pc.id; info.name = pc.name; info.paired = pc.certificate != nil; info.runningGame = 2; info.duoShine = 1; info.codecs = -1
         let games = ["Gaming Mode", "Night Harbour", "Paper Kingdoms", "Orbit Nine", "Desktop"].enumerated().map { Game(id: $0.offset + 1, name: $0.element) }
         model.stage(pc, games, info, pairing: name == "pair" ? .waiting(pc, pin: "4821") : .none)
-        if ["play", "tune", "compare", "table", "tabletune"].contains(name) { DispatchQueue.main.async { model.player.playSample() } }
+        if ["play", "tune", "compare", "table", "tabletune", "display"].contains(name) { DispatchQueue.main.async { model.player.playSample() } }
+        if name == "display" { model.bigDisplay = true }
         if name == "first" { DispatchQueue.main.async { model.play(games[0], on: pc) } }
     }
 }

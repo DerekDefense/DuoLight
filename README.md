@@ -56,7 +56,7 @@ The line at the top is read from the video itself and from what the screen reall
 
 ### The Duo
 
-![Half folded](docs/duo-table.jpg)
+<img src="docs/duo-table.jpg" width="480" alt="Half folded: the game above, the dials below">
 
 All its screens have nearly the same shape, folded or not, so a game drawn for one fits them all. Fold or unfold in the middle of a game: it moves along, and with DuoShine it is redrawn at that screen's size.
 
@@ -64,7 +64,7 @@ All its screens have nearly the same shape, folded or not, so a game drawn for o
 
 ### The iPad and a big display
 
-![On the iPad](docs/ipad-tune.jpg)
+<img src="docs/ipad-tune.jpg" width="480" alt="On the iPad">
 
 Connect a display and the game moves to it, at its own size, speed and HDR. The iPad becomes what the Duo's lower half is, with a chart of where each millisecond goes.
 

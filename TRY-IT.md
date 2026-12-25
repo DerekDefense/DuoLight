@@ -21,13 +21,15 @@ Have ready: the iPhone Duo, the iPad, a controller, the SteamOS PC with a game t
    ![Comparing](docs/duo-compare.jpg)
 4. **Folding.** With the rotation lock off, fold it halfway and stand it up like a laptop: the picture goes to the upper half, the dials to the lower. **Lens** beside them shows a part of the picture large. Close it: it goes on outside. Open it again. It should never start over.
 
-   ![Half folded](docs/duo-table.jpg)
+   <img src="docs/duo-table.jpg" width="360" alt="Half folded">
 
 ## B. Your PC as it is (3 minutes)
 
 With the Sunshine you have, before installing anything.
 
 5. **Pair.** The PC should appear by itself. Press **A** or tap it, and type the four digits on the PC. Your games should be there.
+
+   <img src="docs/duo-pair.jpg" width="280" alt="Pairing">
 6. **Play** something for a minute with the controller. Try rumble, and all buttons.
 7. **Tune.** Press **both middle buttons** (Menu and Options) together. Move with the stick, turn **Detail** up. The strip at the top says what really arrives: anything orange isn't as you asked, and its dial says why. Both middle buttons again to go back.
 
@@ -53,7 +55,7 @@ With the Sunshine you have, before installing anything.
 
 15. Connect it to the iPad and play. The game goes to the display, the dials stay on the iPad. The strip should say 3840×2160, 120 fps, HDR.
 
-    ![On the iPad under a big display](docs/ipad-tune.jpg)
+
 
 ## Tell the next agent
 
