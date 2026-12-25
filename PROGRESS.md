@@ -10,13 +10,13 @@ The owner asked for good reasons to trust both before they go on their devices. 
 
 | Part | State |
 | --- | --- |
-| 1. Sunshine's six fixes compared, its tests run, the App run green | compared, and nothing was lost except two of Sunshine's tests, which are in now. 357 of its tests pass on GitHub (DuoShine run 51780300592), 7 need hardware or Windows. App run 51773289824 is green |
-| 2. DuoLight's traffic, recorded on GitHub's Macs (`tools/traffic/`, workflow *Traffic*) | not passed yet. Run 51804380053 on the Duo: found, paired, played and folded, only the test PC contacted, nothing asked of the network's name server any more; but the test PC hung when a dial was turned, and 20,448 packets were missed. Both mended; run 51810963404 is next. Jobs that never get a Mac have to be started again |
+| 1. Sunshine's six fixes compared, its tests run, the App run green | compared, and nothing was lost except two of Sunshine's tests, which are in now. 357 of its tests pass on GitHub (DuoShine run 51780300592), 7 need hardware or Windows. App run 51804380076 is green, with the search that stays on the local network. No app code has changed since |
+| 2. DuoLight's traffic, recorded on GitHub's Macs (`tools/traffic/`, workflow *Traffic*) | iPad: complete and clean, run 51812484046; its job is red only because of a check in the script that was wrong, mended since. Duo: only a part, run 51804380053; [docs/traffic.md](docs/traffic.md) says what is missing. Three more tries got no Mac (run 51819475936). To make it: *Actions, Traffic, Run workflow, iPhone Duo* |
 | 3. DuoShine's traffic (`scripts/duoshine/record_traffic.sh` there) | done: DuoShine run 51786165739, only the device and the local search |
 | 4. `duoshine extras hdr` removed | done; an update takes the right away, tried in the container |
 | 5. Numbered releases, `duoshine update` asks, checksums in the source, attestations, pinned actions | **DuoShine 1.0.0 is published** (Release run 51807833247). Installing, updating, uninstalling and the signatures were tried with the published files (DuoShine run 51811814638, 18 of 18). The old release "latest" now holds the same files |
 | 6. The freeze at the end of a game | found and fixed: two threads used PulseAudio's connection at once. 24 of 24 sessions clean since, 2 of 4 before |
-| 7. [TRUST.md](TRUST.md) and the other documents | TRUST.md and `docs/traffic.md` need DuoLight's recordings |
+| 7. [TRUST.md](TRUST.md) and the other documents | done |
 
 Borrowed parts are compared with their makers' by `tools/compare_parts.sh`: all the same, except 36 marked lines in the engine.
 

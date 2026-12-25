@@ -2,7 +2,7 @@
 
 For the owner, before installing DuoLight on the iPhone Duo and iPad and DuoShine on the PC. Written on 25 December 2026 by the agent that checked them.
 
-**In short:** I found nothing that speaks against installing DuoLight, and DuoShine 1.0.0 on SteamOS. Both talked only to each other and to your own network. *One recording, on the iPhone Duo, is still being made; this line will say when it is done.* Leave the Windows installer alone: nobody has checked it. And no check can promise that there is no mistake left.
+**In short:** I found nothing that speaks against installing DuoLight, and DuoShine 1.0.0 on SteamOS. In the recordings both talked only to each other and to your own network. DuoLight's complete recording is from a simulated iPad Pro; on the iPhone Duo there is only a part of one. Leave the Windows installer alone: nobody has checked it. And no check can promise that there is no mistake left.
 
 ## What they are made from
 
@@ -18,6 +18,7 @@ As far as I know, no person has read the lines written for the two, only Claude.
 **Whom they talk to.** Every packet a whole computer sent and received was recorded while they were used. [The tables are here](docs/traffic.md).
 
 - **DuoLight** on a simulated iPad Pro talked only to the PC it played from, and asked only the local network where that PC is.
+- **On the simulated iPhone Duo** the recording broke off when the test PC hung, and some packets were missed. What it has, from pairing to the first dial, shows the same. Folding during a game was not recorded. GitHub had no Mac free to try again.
 - **DuoShine** talked only to the device it played on, and told the local network that a gaming PC is here. In five idle minutes it sent nothing. The one time it goes further is when you type `duoshine update`: it asks GitHub for the newest version.
 
 **What was wrong, and is mended**

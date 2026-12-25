@@ -6,7 +6,7 @@ Plays the games on your PC on an iPhone Duo and an iPad Pro, in the best picture
 
 It works with ordinary [Sunshine](https://github.com/LizardByte/Sunshine). With its partner on the PC, [DuoShine](https://github.com/DerekDefense/DuoShine), games take the exact shape of the screen you are on, settings change without a gap, and PyroWave is there to try.
 
-> **How far it is.** The streaming part has played from real Sunshine and DuoShine in a Linux container. The app has been seen on Apple's simulators only, never on a real Duo or iPad, and never with a real game. All pictures here are from there: the Duo's inner screen, unfolded, and an iPad Pro, both with the built-in scene. [TRY-IT.md](TRY-IT.md) is the 15 minutes that settle the rest, and [below](#candidly) is what I'm least sure of.
+> **How far it is.** The streaming part has played from real Sunshine and DuoShine in a Linux container. The app has paired with a real Sunshine and played its desktop on Apple's simulators, but never on a real Duo or iPad, and never with a real game. All pictures here are from there: the Duo's inner screen, unfolded, and an iPad Pro, both with the built-in scene. [TRY-IT.md](TRY-IT.md) is the 15 minutes that settle the rest, and [below](#candidly) is what I'm least sure of.
 
 **[Can I trust it?](TRUST.md)** What it is made from, whom it talks to, and what can't be known.
 

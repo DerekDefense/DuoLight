@@ -18,7 +18,21 @@ Recorded on GitHub's machines. Everything the whole computer sent and received w
 | everyone on the local network | "Is there a gaming PC here?" | asked by the system for the app | |
 | **anyone else** | | **nothing** | **nothing** |
 
-*The recording on the simulated iPhone Duo is still being made.*
+### On the iPhone Duo: a part of it only
+
+There is no complete recording on the Duo. The best one ([run 51804380053](https://github.com/DerekDefense/DuoLight/actions/runs/51804380053), with the same app code as on the iPad) broke off in the middle, because the test PC hung when the first dial was turned. After that GitHub had no Mac free in three tries, and it was left at that.
+
+| In it | Not in it |
+| --- | --- |
+| first start, finding the PC, pairing, about two minutes of a game, turning *Detail* | the other five dials with a game running |
+| opening, half folding and closing the Duo, but only after the game had been lost | folding while a game runs |
+| the report, half a minute in the background and back, five idle minutes, in which it went on asking for the PC | a PC that answers during those |
+
+What was recorded of DuoLight went only to the PC (12.7 MB of picture came back), and the system asked the network's name server nothing on its behalf. Two things keep it from being proof: the recorder missed 20,448 packets, about 4 in 100, and nobody wrote down when; and four short replies went from the Mac to an address that is neither Apple's nor the PC's (54.69.185.163) without a program's name on them. Nothing ties them to DuoLight, and the address didn't come up in the iPad's complete recording.
+
+The Duo runs the same app as the iPad, and what is its own, the folding, goes through the same piece of code as turning a dial (`changed` in `App/Player.swift`), and so sends the PC the same kind of messages. That is a reason to expect the same result, not a recording of it. To make one: *Actions, Traffic, Run workflow, iPhone Duo*.
+
+### More about the iPad's recording
 
 - **In the idle minutes** it asks the PC every four seconds whether it is still there, and nobody else.
 - **How the app is told apart from the rest:** a Mac and its simulators talk a lot with Apple by themselves. In the same 13 minutes the simulated iPad's own system received 237 MB and the Mac 128 MB. The Mac writes on nearly every packet which program it belongs to, and the few without could all be traced to theirs, except some that never left the Mac.
