@@ -141,7 +141,8 @@ final class Walk: XCTestCase {
 
         part("five idle minutes")
         rest(300)
-        if app.state != .runningForeground { miss("the app wasn't open any more") }
+        // What can be seen, not `app.state`: on the iPad's simulator that says otherwise while the app is plainly on the screen
+        if !app.buttons["About this device"].firstMatch.isHittable { miss("the app wasn't open any more") }
         ask("picture idle")
         part("the app is closed")
         app.terminate()
