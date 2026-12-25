@@ -15,7 +15,9 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 | HDR out of Gaming Mode through DuoShine's own patched Gamescope, 10-bit PQ, colours measured | container, as PyroWave, with an SDR program as the game |
 | PyroWave from PC to engine, 4:4:4 10-bit | container |
 | Settings, dials, notes, header reading, frame pacing, report scrubbing | `swift test` in `Kit/` |
-| The app compiles for iOS 27.1 | see the newest run of the "App" workflow |
+| The published DuoShine package on the newest Arch Linux with a real Gamescope 3.17.4: pairs, plays, changes size in the middle, puts everything back | GitHub, on every change to DuoShine |
+| The app builds for real devices, release configuration | GitHub's Macs |
+| The app on the iPad Pro simulator: home, the sample scene (HEVC 4:4:4 10-bit HDR), the dials, the split line, the speed check | simulator, looked at in pictures |
 
 ## Nobody yet
 
@@ -37,6 +39,9 @@ cd Kit && swift build && swift test
 A push that touches `App/`, `Kit/` or the workflow cancels a Mac run that is still waiting, so gather changes first. Runs are sometimes given up by GitHub after 15 minutes of waiting ("not acquired by Runner"); push again.
 
 ## Tried and dropped
+
+- PyroWave on Windows: possible through a shared D3D11 texture and a shader for HDR, but it could only have been compiled, never run. An Nvidia 50 card does 4:4:4 in HEVC already.
+- Running the real `gamescope` package in the container: it wants a graphics card. `docs/duoshine.md` in DuoShine says how it runs without one.
 
 - Frame pacing by always showing the newest frame: uneven in 48% of steps in a simulation. What is there now holds a steady lag and was even in all of them.
 - Buffers of the engine's size at every bitrate: 29 ms at 800 Mbps. Now 60 ms at any.
