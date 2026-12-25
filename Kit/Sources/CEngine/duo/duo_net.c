@@ -1,6 +1,7 @@
-// A deliberately small HTTP client. The PC identifies itself with the exact certificate it showed while pairing,
-// which is stricter than what a browser checks, and this way the same code runs in the tests and on the phone.
+// A deliberately small HTTP client. The PC identifies itself with the key it had while pairing, not with a name
+// that an authority vouches for as in a browser, and this way the same code runs in the tests and on the phone.
 #include "duo.h"
+#include "Limelight.h"
 #include <arpa/inet.h>
 #include <errno.h>
 #include <fcntl.h>
@@ -157,6 +158,24 @@ static X509 *read_cert(const char *pem) {
     return cert;
 }
 
+bool duo_has_key(const char *cert_pem, const char *key) {
+    PSERVER_IDENTITY shown = NULL;
+    bool same = LiComputeServerIdentityFromCert(cert_pem, NULL, 0, &shown) == LI_SID_OK && !strcmp(shown->serverId, key);
+    LiFreeServerIdentity(shown);
+    return same;
+}
+
+// By now the handshake has proven that the server holds the key in its certificate.
+static bool shows_key(SSL *ssl, const char *key) {
+    X509 *cert = SSL_get1_peer_certificate(ssl);
+    BIO *bio = BIO_new(BIO_s_mem());
+    char *pem = NULL;
+    bool same = cert && bio && PEM_write_bio_X509(bio, cert) == 1 && BIO_write(bio, "", 1) == 1 && BIO_get_mem_data(bio, &pem) > 0 && duo_has_key(pem, key);
+    BIO_free(bio);
+    X509_free(cert);
+    return same;
+}
+
 static int trust_later(int ok, X509_STORE_CTX *context) { (void)ok; (void)context; return 1; }
 
 static bool secure(wire *w, SSL_CTX **context, const char *pinned, const char *cert_pem, const char *key_pem) {
@@ -188,10 +207,7 @@ static bool secure(wire *w, SSL_CTX **context, const char *pinned, const char *c
         if (!w->error) w->error = DUO_HTTP_TLS;
         return false;
     }
-    X509 *expected = read_cert(pinned), *shown = SSL_get1_peer_certificate(w->ssl);
-    bool same = expected && shown && X509_cmp(expected, shown) == 0;
-    X509_free(expected);
-    X509_free(shown);
+    bool same = shows_key(w->ssl, pinned);
     if (!same) w->error = DUO_HTTP_STRANGER;
     return same;
 }

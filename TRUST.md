@@ -11,7 +11,7 @@ For the owner, before installing DuoLight on the iPhone Duo and iPad and DuoShin
 | **DuoLight** | Moonlight's streaming engine, the libraries of Moonlight's own iOS app, PyroWave, and about 5,000 lines written for it | Every borrowed file was compared with its maker's. The libraries and PyroWave are the same to the last bit. In the engine, 5 files have 36 lines of our own, all marked |
 | **DuoShine** | Sunshine of May 2026 with its whole history, Sunshine's six security fixes of September 2026, PyroWave, Valve's Gamescope with one change, and Ubuntu's current libraries | Each security fix was compared with Sunshine's, and Sunshine's own tests for them pass |
 
-As far as I know, no person has read the lines written for the two, only Claude. That is the weakest point in this table. They are all in the open, and another person or another program can read them.
+Few have read the lines written for the two. That is the weakest point in this table. They are all in the open, and another person or another program can read them. An independent review of DuoLight did, after 1.0.0, and found the last two faults in the next list.
 
 ## What was checked, and what was found
 
@@ -30,6 +30,8 @@ As far as I know, no person has read the lines written for the two, only Claude.
 | Two parts of DuoShine used the sound connection at the same time, which now and then ended or froze it at the end of a game. Sunshine has the same fault | 1.0.0 |
 | `duoshine extras hdr` gave the program the right to do nearly anything on the PC | it is gone; `duoshine screen on` gives HDR without it |
 | Every change to the source at once became what you would have installed | only numbered versions are offered, you are asked first, and the installer accepts only the exact file that was released |
+| DuoLight closed another game that had started on the PC meanwhile, without asking, when it connected again by itself. What that game hadn't saved was lost | the source, but not DuoLight 1.0.0 |
+| DuoLight believed whoever answered on the network about a PC's name and address. It sent nothing private there, but a paired PC could seem to be off | the source, but not DuoLight 1.0.0 |
 
 **What was tried and worked:** pairing, playing, folding, mouse and controller on pretend PCs with a real Gamescope; Sunshine's own tests, 357 passed and 7 that need hardware or Windows were left out; and installing, updating and uninstalling the published 1.0.0 with the README's own words.
 

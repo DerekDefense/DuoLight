@@ -128,8 +128,18 @@ public final class GameStream: @unchecked Sendable {
     private let launchLock = NSLock()
     private var hasLaunched = false
 
+    enum Way: Equatable { case launch, resume, close(Int), ask(Int) }
+    /// The one rule about a game that is in the way: it is closed only with a yes for exactly that game.
+    static func way(to game: Int, running: Int?, closing: Int?) -> Way {
+        guard let running else { return .launch }
+        return running == game ? .resume : running == closing ? .close(running) : .ask(running)
+    }
+
     /// Launches or resumes `game`, then connects. Blocks for a second or two. `stop()` from elsewhere ends it early.
-    public func start(_ client: PCClient, info: PCInfo, game: Game) throws {
+    ///
+    /// `closing` is the game the player has just agreed to close, and counts for this start alone. If another one is running,
+    /// nothing is touched, and `PCError.otherGame` says which it is.
+    public func start(_ client: PCClient, info: PCInfo, game: Game, closing: Int? = nil) throws {
         GameStream.gate.wait()
         var held = true
         defer { if held { GameStream.gate.signal() } }
@@ -158,14 +168,23 @@ public final class GameStream: @unchecked Sendable {
             if pair.count == 2 { query.append((String(pair[0]), String(pair[1]))) }
         }
 
-        var running = info.runningGame
-        if let other = running, other != game.id {
-            events(.step("Closing the other game"))
-            try secure.quit()
-            running = nil
+        let way = Self.way(to: game.id, running: info.runningGame, closing: closing)
+        switch way {
+        case .ask(let other): throw PCError.otherGame(other)
+        case .close(let other):
+            events(.step("Making room"))
+            try secure.close(other)
+        case .launch, .resume: break
         }
-        events(.step(running == nil ? "Starting \(game.name)" : "Going back to \(game.name)"))
-        let answer = try secure.ask(running == nil ? "/launch" : "/resume", query, timeout: 60000)
+        events(.step(way == .resume ? "Going back to \(game.name)" : "Starting \(game.name)"))
+        let answer: XML
+        do { answer = try secure.ask(way == .resume ? "/resume" : "/launch", query, timeout: 60000) }
+        catch PCError.refused(let why) {
+            // The PC starts nothing while something runs, and that may have begun a moment ago.
+            guard way != .resume, let now = (try? secure.running()) ?? nil else { throw PCError.refused(why) }
+            guard now == game.id else { throw PCError.otherGame(now) }
+            answer = try secure.ask("/resume", query, timeout: 60000)
+        }
         guard answer["sessionUrl0"] != nil || answer["gamesession"] == "1" || answer["resume"] == "1" else {
             throw StreamEnd.failed("The PC didn't start the game.")
         }

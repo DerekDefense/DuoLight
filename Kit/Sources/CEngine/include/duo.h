@@ -19,7 +19,7 @@ typedef struct {
 #define DUO_HTTP_NO_ROUTE   -1  ///< nobody answered at that address
 #define DUO_HTTP_TIMEOUT    -2
 #define DUO_HTTP_TLS        -3
-#define DUO_HTTP_STRANGER   -4  ///< somebody answered, with a different certificate from the pinned one
+#define DUO_HTTP_STRANGER   -4  ///< somebody answered, with whose key isn't the pinned one
 #define DUO_HTTP_BROKEN     -5
 #define DUO_HTTP_CANCELLED  -6
 
@@ -29,10 +29,13 @@ duo_cancel *duo_cancel_new(void);
 void duo_cancel_set(duo_cancel *cancel);
 void duo_cancel_free(duo_cancel *cancel);
 
-/// One request, blocking. HTTPS is used when `pinned_cert` is given, and only the server holding exactly that
-/// certificate is talked to. `timeout_ms` 0 waits until cancelled. `target` is the path with its query.
+/// Whether a certificate is one its owner signed itself, for this key. When it was made and until when it counts doesn't matter.
+bool duo_has_key(const char *cert_pem, const char *key);
+
+/// One request, blocking. HTTPS is used when `pinned_key` is given, and only the server that proves it holds that key
+/// is talked to: an identity as LiFetchServerIdentity returns it, so a renewed certificate with the same key is still the same PC. `timeout_ms` 0 waits until cancelled. `target` is the path with its query.
 duo_response duo_request(const char *host, uint16_t port, const char *target,
-                         const char *pinned_cert, const char *client_cert, const char *client_key,
+                         const char *pinned_key, const char *client_cert, const char *client_key,
                          const uint8_t *post, size_t post_length, const char *content_type,
                          uint32_t timeout_ms, duo_cancel *cancel);
 void duo_response_free(duo_response response);

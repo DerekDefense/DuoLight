@@ -90,6 +90,19 @@ Another agent read both repositories. What it found, and how each fix was checke
 | The last frames of an old stream counted for the new one | each counts for its own | compiled |
 | No mouse on DuoShine's own screen | its Gamescope takes them through the login session | GitHub, `try_gamescope.sh` |
 
+## An independent review of 1.0.0 (25 December 2026)
+
+It named two concerns in DuoLight, and following them up gave four changes. They are in the source and **not released**.
+
+| Found | Now | Checked by |
+| --- | --- | --- |
+| Starting or connecting again closed any other game that ran on the PC. Seen in the container: game A ended when B began | One rule, `GameStream.way`: another game is closed only with a yes for exactly that game, which counts for one start. Every path in the app ends in the same question (`Player.Phase.asking`). Leaving *Desktop*, or DuoShine's *Gaming Mode*, by pressing Play needs no yes: they start nothing | `PCTests`; the same steps with `duo-probe`: A stays, `yes=close` closes it |
+| A PC's address, port and name were taken from the open port | A PC **is** its public key (`PC.id`). `KnownPCs` takes an address only once the key was shown there, pairing hands the same key to the engine, `duo_net.c` compares keys, not certificates. A paired PC's name comes from the secure port | `PCTests`; an ordinary pairing, then the same Sunshine at another port with a renewed certificate |
+| No PIN could be made: "0000" | no pairing, and it says so | `PCTests` |
+| "Close it" promised too much. DuoShine on SteamOS hands games to Steam and can't close them | it says what will happen (`RunningGame`) | `PCTests`, DuoShine's source |
+
+`pcs.json` has a new form, and lists from 1.0.0 are not read. From here on only add fields that may be missing. Certificates from an authority are still refused, now with a reason.
+
 ## Tried and dropped
 
 - Asking iOS to lay the game down when a Duo is opened flat from the laptop's position (`requestGeometryUpdate`): ignored on the simulator's inner screen. It turns with the device.

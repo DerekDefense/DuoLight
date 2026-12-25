@@ -38,7 +38,7 @@ Everything works with the controller alone, and by touch. The hints on the scree
 | Move the line, zoom | right stick or D-pad, triggers | drag, two fingers |
 | Back to the game | both middle buttons, or B | **Done** |
 | Leave, and the game waits on the PC | from Tune, **Leave** | tap the game, then **Leave** |
-| Close a game on the PC | Y on the home screen, asks first | **Close it** |
+| Close a game on the PC | Y on the home screen, asks first | **Close it**. DuoShine on SteamOS can't close a game in Steam: there it says **Stop it here**, and the game stays open |
 
 ### Six dials
 
@@ -85,7 +85,7 @@ Connect a display and the game moves to it, at its own size, speed and HDR. The 
 ## Candidly
 
 - **PyroWave's speed** on these devices is unknown. The first step of [TRY-IT.md](TRY-IT.md) measures it. If it is too slow, HEVC and AV1 are not affected.
-- **HDR from Gaming Mode** works in the container, through DuoShine's own copy of Gamescope. Whether SteamOS 3.10 takes it is step 12.
+- **HDR from Gaming Mode** works in the container, through DuoShine's own copy of Gamescope. Whether SteamOS 3.10 takes it is step 13.
 - **"One pixel for each pixel".** The simulator draws the Duo's inner screen at 2853 × 2007 and the real one has 2670 × 1878. DuoLight asks the screen itself, but whether the last step is exact can only be seen on the device.
 - **Folding** works on the simulated Duo: one game went from outside to inside, half folded, like a book and like a laptop, and back without starting over. Opened flat from the laptop's position, it stays upright until you turn the device: iOS wouldn't be asked there.
 - **Controllers with everything they can do, surround sound and the big display** are written to Apple's documentation and have not met the real thing.

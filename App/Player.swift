@@ -12,6 +12,8 @@ final class Player {
         /// The last picture stays up while something is being changed or found again.
         case holding(String)
         case failed(String)
+        /// Another game runs on the PC. Nothing happens until the player says what is to become of it.
+        case asking(RunningGame)
         var isUp: Bool { switch self { case .playing, .holding: true; default: false } }
     }
 
@@ -45,6 +47,8 @@ final class Player {
     /// A new game waits until its view has said which screen it is on. Only then is it known what to ask the PC for.
     @ObservationIgnored private var awaitingScreen = false
     @ObservationIgnored private var paused = false
+    /// The game the player has just agreed to close. The next start takes it, and nothing keeps it.
+    @ObservationIgnored private var agreed: Int?
 
     init(pads: Controllers) {
         self.pads = pads
@@ -88,11 +92,11 @@ final class Player {
 
     // MARK: Starting and stopping
 
-    func play(_ game: Game, on pc: PC, info: PCInfo, identity: Identity) {
+    func play(_ game: Game, on pc: PC, info: PCInfo, identity: Identity, closing: Int?) {
         stop()
         self.pc = pc; self.game = game; self.info = info
         client = PCClient(pc, identity, securePort: info.securePort)
-        rescue = Rescue(); paused = false; sample = false
+        rescue = Rescue(); paused = false; sample = false; agreed = closing
         phase = .starting("Starting \(game.name)")
         pictures.clear()
         applyLocal()
@@ -117,6 +121,7 @@ final class Player {
 
     func stop() {
         turn += 1
+        agreed = nil
         pending?.cancel(); pending = nil; clock?.cancel(); awaitingScreen = false
         figures = Figures.Reading()
         demo?.stop(); demo = nil
@@ -128,11 +133,12 @@ final class Player {
         UIApplication.shared.isIdleTimerDisabled = false
     }
 
-    /// Ends the game on the PC as well.
-    func quit() {
-        let client = client
-        stop()
-        engine.async { try? client?.quit() }
+    /// The player's yes, for the game they were asked about.
+    func closeAndPlay() {
+        guard case .asking(let other) = phase else { return }
+        rescue = Rescue(); phase = .starting("Making room")
+        agreed = other.id
+        begin()
     }
 
     /// The app left the screen. The game waits on the PC.
@@ -163,6 +169,7 @@ final class Player {
 
     private func drop(_ words: String) {
         turn += 1
+        agreed = nil
         pending?.cancel(); pending = nil; clock?.cancel()
         pads.playing = false
         end(stream)
@@ -180,7 +187,8 @@ final class Player {
         awaitingScreen = false
         clock?.cancel()
         figures = Figures.Reading()      // an earlier stream's figures say nothing about this one
-        let turn = turn, plan = makePlan(), old = stream
+        let turn = turn, plan = makePlan(), old = stream, closing = agreed
+        agreed = nil
         self.plan = plan
         UIApplication.shared.isIdleTimerDisabled = true
         Log.shared.add("Asking for \(plan.codec.name) \(plan.size.text) \(plan.fps) fps \(plan.megabits) Mbps, \(plan.hdr ? "HDR" : "SDR") \(plan.tenBit ? 10 : 8)-bit \(plan.fullColour ? "4:4:4" : "4:2:0"), \(plan.channels) channels")
@@ -200,12 +208,17 @@ final class Player {
             old?.stop()
             var client = client
             client.stopper = stream.stopper
+            var info = PCInfo()
             do {
                 // Ask again: the PC may have started or ended a game since.
-                let info = try client.info()
+                info = try client.info()
                 guard info.paired else { throw PCError.notPaired }
-                try stream.start(client, info: info, game: game)
-                DispatchQueue.main.async { MainActor.assumeIsolated { if self?.turn == turn { self?.info = info } } }
+                client.securePort = info.securePort
+                try stream.start(client, info: info, game: game, closing: closing)
+                DispatchQueue.main.async { [info] in MainActor.assumeIsolated { if self?.turn == turn { self?.info = info } } }
+            } catch PCError.otherGame(let id) {
+                let other = RunningGame(id, games: (try? client.games()) ?? [], pc: info)
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.inTheWay(other, turn) } }
             } catch {
                 let words = (error as? PCError)?.message ?? (error as? StreamEnd)?.message ?? error.localizedDescription
                 let reached = stream.launched
@@ -249,6 +262,17 @@ final class Player {
             phase = .failed(words)
         }
     }
+
+    /// Every start that meets another game ends here, whatever began it.
+    private func inTheWay(_ other: RunningGame, _ turn: Int) {
+        guard turn == self.turn, phase != .idle else { return }
+        Log.shared.add("Another game is running, so the player is asked")
+        end(stream)
+        stream = nil
+        phase = .asking(other)
+    }
+    /// For a picture of the question.
+    func ask(about other: RunningGame, before game: Game, on pc: PC) { self.pc = pc; self.game = game; phase = .asking(other) }
 
     private func retry(_ words: String, after seconds: Double) {
         phase = pictures.latest == nil ? .starting(words) : .holding(words)

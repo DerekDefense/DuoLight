@@ -8,6 +8,7 @@ struct PlayView: View {
     @State private var deck = Deck()
     @State private var touched = false
     @State private var hide: Task<Void, Never>?
+    @State private var asked = Date.distantPast
 
     /// Half folded, the game takes one half and the controls the other.
     private var onTable: Bool { model.hinge == .half || Staging.onTable }
@@ -47,7 +48,8 @@ struct PlayView: View {
             deck.stage(Staging.name)
         }
         .onDisappear { model.pads.onTune = nil; deck.close() }
-        .onChange(of: failure) { if failure != nil { model.pads.give(toInterface: failed) } else if !deck.open { model.pads.give(toInterface: nil) } }
+        .onChange(of: question) { asked = Date() }
+        .onChange(of: failure != nil || question != nil) { _, stuck in if stuck { model.pads.give(toInterface: answer) } else if !deck.open { model.pads.give(toInterface: nil) } }
         .overlay { status }
     }
 
@@ -71,8 +73,20 @@ struct PlayView: View {
 
     private var failure: String? { if case .failed(let why) = player.phase { why } else { nil } }
 
-    private func failed(_ press: Press) {
-        switch press { case .accept: player.tryAgain(); case .back: player.stop(); default: break }
+    private var question: RunningGame? { if case .asking(let other) = player.phase { other } else { nil } }
+
+    private func answer(_ press: Press) {
+        switch press {
+        // The question can come in the middle of a game. A press that was meant for the game is no answer to it.
+        case .accept: if failure != nil { player.tryAgain() } else if question != nil, Date().timeIntervalSince(asked) > 1 { player.closeAndPlay() }
+        case .back: leave()
+        default: break
+        }
+    }
+    /// Home, where the running game comes first.
+    private func leave() {
+        player.stop()
+        for pc in model.pcs { model.check(pc) }
     }
 
     @ViewBuilder private var status: some View {
@@ -95,6 +109,17 @@ struct PlayView: View {
                     BigButton("Try again", "arrow.clockwise") { player.tryAgain() }
                     Button("Leave") { player.stop() }.buttonStyle(.glass).controlSize(.large)
                     ShareLink(item: Diagnosis.report(model)) { Text("Report") }.buttonStyle(.glass).controlSize(.large)
+                }
+            }
+            .foregroundStyle(.white).padding(30).frame(maxWidth: 560).glassEffect(.regular, in: .rect(cornerRadius: 34)).padding(24)
+        case .asking(let other):
+            let ask = other.question(on: player.pcName, next: true)
+            VStack(alignment: .leading, spacing: 16) {
+                Text(ask.title).font(.title.bold().width(.expanded)).fixedSize(horizontal: false, vertical: true)
+                Text(ask.words).font(.title3).foregroundStyle(.white.opacity(0.85)).fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 14) {
+                    BigButton(ask.yes, "play.fill") { player.closeAndPlay() }
+                    SmallButton("Keep it", .back) { leave() }
                 }
             }
             .foregroundStyle(.white).padding(30).frame(maxWidth: 560).glassEffect(.regular, in: .rect(cornerRadius: 34)).padding(24)

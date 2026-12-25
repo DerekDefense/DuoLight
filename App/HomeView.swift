@@ -9,7 +9,7 @@ struct HomeView: View {
     @State private var chosenPC: String?
     @State private var chosen = 0
     @State private var sheet: Sheet?
-    @State private var asking: Game?      // to be played once the running game may be closed
+    @State private var asking: RunningGame?      // to be closed if the player says yes
 
     enum Sheet: Identifiable { case add, about; var id: Self { self } }
 
@@ -49,6 +49,7 @@ struct HomeView: View {
         }
         .onAppear { model.pads.give(toInterface: press) }
         .onChange(of: sheet) { _, now in if now == nil { model.pads.give(toInterface: press) } }
+        .onChange(of: pc?.id) { asking = nil }
         .onChange(of: model.pairing) { model.pads.give(toInterface: press) }
         .sheet(item: $sheet) { which in
             switch which {
@@ -124,21 +125,22 @@ struct HomeView: View {
                 } else if case .silent(let why) = model.answers[pc.id] {
                     headline("\(pc.name) is quiet", why)
                     if pc.mac != nil { BigButton("Wake it", "power") { model.wakeUp(pc) } }
-                } else if let next = asking, let other = running(pc) {
-                    headline("Close \(other.name)?", "It’s still running on \(pc.name). Anything it hasn’t saved is lost.")
+                } else if let game = asking {
+                    let ask = game.question(on: pc.name, next: false)
+                    headline(ask.title, ask.words)
                     HStack(spacing: 14) {
-                        BigButton(next.id == other.id ? "Close it" : "Close it and play", next.id == other.id ? "stop.fill" : "play.fill") { goOn(next, on: pc) }
+                        BigButton(ask.yes, "stop.fill") { close(game, on: pc) }
                         SmallButton("Keep it", .back) { asking = nil }
                     }
                 } else if games.indices.contains(chosen) {
-                    let game = games[chosen], running = model.info(pc)?.runningGame == game.id
+                    let game = games[chosen], open = model.running(pc), running = open?.id == game.id
                     VStack(alignment: .leading, spacing: 4) {
                         Text(running ? "Still running" : " ").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.75))
                         Text(game.name).font(.system(size: wide ? 58 : narrow ? 36 : 44, weight: .bold).width(.expanded)).lineLimit(2).minimumScaleFactor(0.5).contentTransition(.opacity)
                     }
                     HStack(spacing: 14) {
-                        BigButton(running ? "Continue" : "Play", "play.fill") { start(game, on: pc) }
-                        if running { SmallButton("Close it", .second) { asking = game } }
+                        BigButton(running ? "Continue" : "Play", "play.fill") { model.play(game, on: pc) }
+                        if running, let open { SmallButton(open.button, .second) { asking = open } }
                         if !narrow { Hint(.first, "Try the picture") }
                     }
                 } else { headline(pc.name, "Reading its games…"); ProgressView() }
@@ -146,7 +148,7 @@ struct HomeView: View {
                 headline("DuoLight can’t see your network", "Allow it in Settings, Apps, DuoLight, Local Network. It’s only used to reach your PC.")
                 BigButton("Open Settings", "gear") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
             } else {
-                headline("Looking for your PC", "Turn it on, with Sunshine or DuoShine running, on the same network as this device.")
+                headline("Looking for your PC", model.unusable ?? "Turn it on, with Sunshine or DuoShine running, on the same network as this device.")
                 HStack(spacing: 14) { BigButton("Enter its address", "keyboard") { sheet = .add }; ProgressView().tint(.white) }
             }
         }
@@ -168,7 +170,7 @@ struct HomeView: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 16) {
                     ForEach(Array(games.enumerated()), id: \.element.id) { i, game in
-                        Button { if chosen == i { start(game, on: pc) } else { chosen = i; asking = nil } } label: {
+                        Button { if chosen == i { model.play(game, on: pc) } else { chosen = i; asking = nil } } label: {
                             Cover(game: game, image: model.pictures[model.key(pc, game)], letters: true)
                                 .frame(width: height * 0.72, height: height * 0.96)
                                 .clipShape(.rect(cornerRadius: 22))
@@ -189,24 +191,14 @@ struct HomeView: View {
 
     // MARK: Controller
 
-    private func running(_ pc: PC) -> Game? { games.first { $0.id == model.info(pc)?.runningGame } }
-
-    /// A game that runs is never closed without asking. Desktop and Gaming Mode have nothing to lose.
-    private func start(_ game: Game, on pc: PC) {
-        if let other = running(pc), other.id != game.id, !["Desktop", "Gaming Mode"].contains(other.name) { asking = game } else { model.play(game, on: pc) }
-    }
-
-    private func goOn(_ next: Game, on pc: PC) {
-        asking = nil
-        if next.id == running(pc)?.id { model.quit(on: pc) } else { model.play(next, on: pc) }
-    }
+    private func close(_ game: RunningGame, on pc: PC) { asking = nil; model.close(game, on: pc) }
 
     private func press(_ press: Press) {
         guard sheet == nil else { if press == .back { sheet = nil }; return }
         guard let pc else { if press == .accept { sheet = .add }; return }
         if case .waiting = model.pairing { if press == .back { model.stopPairing() }; return }
-        if let next = asking {
-            if press == .accept { goOn(next, on: pc) } else if press == .back { asking = nil }
+        if let game = asking {
+            if press == .accept { close(game, on: pc) } else if press == .back { asking = nil }
             return
         }
         switch press {
@@ -216,11 +208,11 @@ struct HomeView: View {
             guard model.pcs.count > 1, let i = model.pcs.firstIndex(where: { $0.id == pc.id }) else { return }
             chosenPC = model.pcs[(i + (press == .next ? 1 : model.pcs.count - 1)) % model.pcs.count].id; chosen = 0
         case .first: player.playSample()
-        case .second: if games.indices.contains(chosen), games[chosen].id == running(pc)?.id { asking = games[chosen] } else { sheet = .about }
+        case .second: if games.indices.contains(chosen), let open = model.running(pc), games[chosen].id == open.id { asking = open } else { sheet = .about }
         case .accept:
             if !pc.paired || model.info(pc)?.paired == false { model.pair(pc) }
             else if case .silent = model.answers[pc.id] { model.wakeUp(pc) }
-            else if games.indices.contains(chosen) { start(games[chosen], on: pc) }
+            else if games.indices.contains(chosen) { model.play(games[chosen], on: pc) }
         default: break
         }
     }

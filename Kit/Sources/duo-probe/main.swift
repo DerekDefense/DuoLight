@@ -1,5 +1,6 @@
 // Plays from a real Sunshine without a screen, to test everything that isn't Apple's own.
-//   duo-probe pair HOST PIN       duo-probe play HOST [knob=value ...] [seconds=8] [save=FILE] [game=Desktop]
+//   duo-probe pair HOST PIN       duo-probe play HOST [knob=value ...] [seconds=8] [save=FILE] [game=Desktop] [yes=close] [stale=yes: a game that began a moment ago]
+//   duo-probe find HOST PORT      looks who is there, as the app does. If it's the PC it knows, its new address is kept
 import CEngine
 import DuoCore
 import Foundation
@@ -53,19 +54,23 @@ guard words.count >= 3 else { print("duo-probe pair|play HOST …"); exit(2) }
 do {
     switch words[1] {
     case "pair":
-        let pc = PC(id: "", name: "", address: words[2])
-        let client = PCClient(pc, identity)
+        let client = PCClient(try PCClient(PC(id: "", name: "", address: words[2]), identity).find(), identity)
         let info = try client.info()
         print("found \(info.name), version \(info.version)")
-        var paired = try client.pair(pin: words[3], info: info, deviceName: "Probe", stopper: Stopper())
-        paired.id = info.id
-        save("pc.json", paired)
+        save("pc.json", try client.pair(pin: words[3], info: info, deviceName: "Probe", stopper: Stopper()))
         print("paired")
+    case "find":
+        guard let pc = load("pc.json", PC.self) else { print("pair first"); exit(1) }
+        var known = KnownPCs([pc])
+        let found = try PCClient(PC(id: "", name: "", address: words[2], port: UInt16(words[3])!), identity).find()
+        _ = known.found(found, since: known.mark)
+        save("pc.json", known.pcs[0])
+        print(found.id == pc.id ? "the PC it knows" : "another PC", "at port \(found.port); kept: port \(known.pcs[0].port); PCs now: \(known.pcs.count), paired: \(known.pcs.map(\.paired))")
     case "play":
         guard var pc = load("pc.json", PC.self) else { print("pair first"); exit(1) }
         pc.address = words[2]
         var client = PCClient(pc, identity)
-        let info = try client.info()
+        var info = try client.info()
         client.securePort = info.securePort
         var options: [String: String] = [:], changes: [Knob: Setting] = [.hdr: .flag(false), .megabits: .number(20), .fullColour: .flag(false), .tenBit: .flag(false), .speakers: .choice("stereo")]
         for word in words.dropFirst(3) {
@@ -90,7 +95,15 @@ do {
         }
         sink.stream = stream
         let began = Date()
-        try stream.start(client, info: info, game: game)
+        if options["stale"] == "yes" { info.runningGame = nil }
+        do { try stream.start(client, info: info, game: game) }
+        catch PCError.otherGame(let other) {
+            let question = RunningGame(other, games: games, pc: info).question(on: info.name, next: true)
+            print("ASKED: \(question.title) \(question.words) [\(question.yes)]")
+            guard options["yes"] == "close" else { print("no answer, so nothing is closed"); exit(4) }
+            print("yes")
+            try stream.start(client, info: try client.info(), game: game, closing: other)
+        }
         print(String(format: "playing after %.2f s", Date().timeIntervalSince(began)))
         Thread.sleep(forTimeInterval: Double(options["seconds"] ?? "6")!)
         // touch=yes: a mouse that moves and clicks, and a controller that presses A, to see whether they reach the game
@@ -136,7 +149,7 @@ do {
         print("picture:", r.picture.map { "\($0.width)x\($0.height) \($0.bits)-bit \($0.fullColour ? "4:4:4" : "4:2:0")" } ?? "unknown", "keys", sink.keys, "lost frames", r.lostFrames, "repaired", r.repaired, "of", r.pieces)
         print("sound: \(r.channels) channels, loudest \(sink.loudest)")
         stream.stop()
-        if options["quit"] == "yes" { try client.quit() }
+        if options["quit"] == "yes" { try client.close(game.id) }
         print("stopped")
     default: print("unknown command"); exit(2)
     }

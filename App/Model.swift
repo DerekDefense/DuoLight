@@ -14,12 +14,15 @@ final class Model {
 
     let pads = Controllers()
     let player: Player
-    private(set) var pcs: [PC] { didSet { Saved.write(pcs, "pcs"); Log.shared.hide(pcs.map(\.name)) } }
+    private var known: KnownPCs { didSet { if pcs != oldValue.pcs { Saved.write(pcs, "pcs"); Log.shared.hide(pcs.map(\.name)) } } }
+    var pcs: [PC] { known.pcs }
     private(set) var games: [String: [Game]] { didSet { Saved.write(games, "games") } }
     private(set) var pictures: [String: UIImage] = [:]
     private(set) var answers: [String: Answer] = [:]
     private(set) var pairing = Pairing.none
     private(set) var networkRefused = false
+    /// Why a PC that was found can't be used.
+    private(set) var unusable: String?
     private(set) var hinge: Hinge?
     @ObservationIgnored private var folding: Task<Void, Never>?
     /// Opening and closing pass through half folded. Only a Duo that stays there is meant to be.
@@ -36,16 +39,16 @@ final class Model {
     var bigDisplay = false
     var lastGame: [String: Int] { didSet { Saved.write(lastGame, "last") } }
 
-    @ObservationIgnored private var known: Identity?
+    @ObservationIgnored private var mine: Identity?
     /// Asked for again as long as the Keychain doesn't hand it over.
-    private var identity: Identity? { if known == nil { known = Vault.identity() }; return known }
+    private var identity: Identity? { if mine == nil { mine = Vault.identity() }; return mine }
     @ObservationIgnored private var finder: Finder?
     @ObservationIgnored private var rounds: Task<Void, Never>?
     @ObservationIgnored private var stopper: Stopper?
 
     private init() {
         player = Player(pads: pads)
-        pcs = Saved.read("pcs") ?? []
+        known = KnownPCs(Saved.read("pcs") ?? [])
         games = Saved.read("games") ?? [:]
         lastGame = Saved.read("last") ?? [:]
         Log.shared.hide(pcs.map(\.name) + [UIDevice.current.name])
@@ -74,22 +77,19 @@ final class Model {
     }
     private func words(_ error: Error) -> String { (error as? PCError)?.message ?? error.localizedDescription }
 
-    /// Adds a PC by address. It says who it is, so one that moved keeps its pairing.
+    /// Adds a PC by address. It proves who it is, so one that moved keeps its pairing, and nobody else gets it.
     private func met(_ address: String, _ port: UInt16) { Task { _ = await add(address: address, port: port) } }
 
     func add(address: String, port: UInt16 = 47989) async -> String? {
         guard let client = client(PC(id: "", name: "", address: address, port: port)) else { return noKey }
-        switch await off({ try client.info() }) {
-        case .failure(let error): return words(error)
-        case .success(let info):
-            networkRefused = false
-            if let i = pcs.firstIndex(where: { $0.id == info.id }) {
-                if pcs[i].address != address || pcs[i].port != port { pcs[i].address = address; pcs[i].port = port }
-                if pcs[i].name != info.name { pcs[i].name = info.name }
-            } else {
-                pcs.append(PC(id: info.id, name: info.name, address: address, port: port))
-                answers[info.id] = .here(info)
-            }
+        let mark = known.mark
+        switch await off({ try client.find() }) {
+        case .failure(let error):
+            if (error as? PCError) == .authority { unusable = words(error) }
+            return words(error)
+        case .success(let found):
+            networkRefused = false; unusable = nil
+            if let pc = known.found(found, since: mark), player.phase == .idle { check(pc) }
             return nil
         }
     }
@@ -100,13 +100,14 @@ final class Model {
         guard let client = client(pc) else { answers[pc.id] = .silent(noKey); return }
         if answers[pc.id] == nil { answers[pc.id] = .asking }
         Task {
-            switch await off({ try client.info() }) {
+            let answer = await off { try client.info() }
+            guard known.stillKnows(pc) else { return }
+            switch answer {
             case .failure(let error): answers[pc.id] = .silent(words(error))
             case .success(let info):
-                guard info.id == pc.id else { answers[pc.id] = .silent(PCError.unreachable.message); return }
                 let news = answers[pc.id] != .here(info)
                 answers[pc.id] = .here(info)
-                if let i = pcs.firstIndex(where: { $0.id == pc.id }), let mac = info.mac, pcs[i].mac != mac { pcs[i].mac = mac }
+                if info.paired, news { known.change(pc.id) { $0.name = info.name; $0.mac = info.mac ?? $0.mac } }
                 if info.paired, news || games[pc.id] == nil { await loadGames(pc, info) }
             }
         }
@@ -116,7 +117,7 @@ final class Model {
         guard var client = client(pc) else { return }
         client.securePort = info.securePort
         let asking = client
-        guard case .success(let list) = await off({ try asking.games() }) else { return }
+        guard case .success(let list) = await off({ try asking.games() }), known.stillKnows(pc) else { return }
         if games[pc.id] != list { games[pc.id] = list }
         for game in list where pictures[key(pc, game)] == nil {
             if case .success(let data) = await off({ try asking.picture(of: game) }), let image = UIImage(data: data), image.size.width > 1 { pictures[key(pc, game)] = image }
@@ -128,36 +129,42 @@ final class Model {
 
     func pair(_ pc: PC) {
         guard let client = client(pc) else { return }
-        let pin = PCClient.newPIN(), stopper = Stopper()
+        stopPairing()
+        let pin: String, stopper = Stopper()
+        do { pin = try PCClient.newPIN() } catch { pairing = .failed(pc, words(error)); return }
         self.stopper = stopper
         pairing = .waiting(pc, pin: pin)
         // A plain word, so the PC's list of devices is readable without telling anyone the owner's name.
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
         Task {
-            let result = await off { () throws -> (PC, PCInfo) in
-                let info = try client.info()
-                return (try client.pair(pin: pin, info: info, deviceName: device, stopper: stopper), info)
-            }
+            let result = await off { try client.pair(pin: pin, info: try client.info(), deviceName: device, stopper: stopper) }
+            guard self.stopper === stopper else { return }      // stopped, or begun anew
             switch result {
-            case .success(let (paired, _)):
-                if let i = pcs.firstIndex(where: { $0.id == pc.id }) { pcs[i].certificate = paired.certificate }
+            case .success:
+                known.change(pc.id) { $0.paired = true }
                 pairing = .none
                 if let now = pcs.first(where: { $0.id == pc.id }) { check(now) }
             case .failure(let error): pairing = (error as? PCError) == .cancelled ? .none : .failed(pc, words(error))
             }
         }
     }
-    func stopPairing() { stopper?.stop(); pairing = .none }
+    func stopPairing() { stopper?.stop(); stopper = nil; pairing = .none }
 
-    func forget(_ pc: PC) { pcs.removeAll { $0.id == pc.id }; games[pc.id] = nil; answers[pc.id] = nil }
+    func forget(_ pc: PC) {
+        switch pairing { case .waiting(let other, _) where other.id == pc.id, .failed(let other, _) where other.id == pc.id: stopPairing(); default: break }
+        known.forget(pc.id); games[pc.id] = nil; answers[pc.id] = nil
+    }
 
-    /// Closes the game that is running on the PC.
-    func quit(on pc: PC) {
+    /// The game that runs on the PC, as far as is known.
+    func running(_ pc: PC) -> RunningGame? { info(pc).flatMap { info in info.runningGame.map { RunningGame($0, games: games[pc.id] ?? [], pc: info) } } }
+
+    /// Closes this game on the PC, and no other.
+    func close(_ game: RunningGame, on pc: PC) {
         guard var client = client(pc), let info = info(pc) else { return }
         client.securePort = info.securePort
         let asking = client
         Task {
-            _ = await off { try asking.quit() }
+            if case .failure(let error) = await off({ try asking.close(game.id) }) { Log.shared.add("Not closed: \(words(error))") }
             check(pc)
         }
     }
@@ -171,29 +178,32 @@ final class Model {
     func play(_ game: Game, on pc: PC) {
         guard let identity, let info = info(pc) else { return }
         lastGame[pc.id] = game.id
-        if let i = pcs.firstIndex(where: { $0.id == pc.id }) { pcs[i].lastPlayed = Date() }
-        player.play(game, on: pc, info: info, identity: identity)
+        known.change(pc.id) { $0.lastPlayed = Date() }
+        // Whoever presses Play means to leave Desktop or Gaming Mode. For any other game the player is asked.
+        let open = running(pc)
+        player.play(game, on: pc, info: info, identity: identity, closing: open?.closing == .nothingToLose ? open?.id : nil)
     }
 
     /// For the pictures in the README: a made-up PC and games, only when asked for on the command line.
     func stage(_ pc: PC, _ list: [Game], _ info: PCInfo, pairing: Pairing = .none) {
-        pcs = [pc]; games = [pc.id: list]; answers = [pc.id: .here(info)]; self.pairing = pairing
+        known = KnownPCs([pc]); games = [pc.id: list]; answers = [pc.id: .here(info)]; self.pairing = pairing
     }
 }
 
-/// `-stage home|pair|play|tune|compare|table|about|checks` (or `display`: an iPad while a big display has the game; `first`: a PC that never answers) shows a screen without a PC, for taking pictures on a simulator.
+/// `-stage home|pair|play|tune|compare|table|about|checks` (or `display`: an iPad while a big display has the game; `first`: a PC that never answers; `close`, `closesteam`: another game is in the way) shows a screen without a PC, for taking pictures on a simulator.
 enum Staging {
     static let name: String? = UserDefaults.standard.string(forKey: "stage")
     static var isOn: Bool { name != nil }
     static var onTable: Bool { name?.hasPrefix("table") == true }
     @MainActor static func set(_ model: Model) {
         setvbuf(stdout, nil, _IONBF, 0)
-        var pc = PC(id: "stage", name: "Living room PC", address: "192.0.2.1"); pc.certificate = name == "pair" ? nil : "-"
-        var info = PCInfo(); info.id = pc.id; info.name = pc.name; info.paired = pc.certificate != nil; info.runningGame = 2; info.duoShine = 1; info.codecs = -1
+        let pc = PC(id: "stage", name: "Living room PC", address: "192.0.2.1", paired: name != "pair")
+        var info = PCInfo(); info.name = pc.name; info.paired = pc.paired; info.runningGame = 2; info.duoShine = name == "close" ? nil : 1; info.codecs = -1
         let games = ["Gaming Mode", "Night Harbour", "Paper Kingdoms", "Orbit Nine", "Desktop"].enumerated().map { Game(id: $0.offset + 1, name: $0.element) }
         model.stage(pc, games, info, pairing: name == "pair" ? .waiting(pc, pin: "4821") : .none)
         if ["play", "tune", "compare", "table", "tabletune", "display"].contains(name) { DispatchQueue.main.async { model.player.playSample() } }
         if name == "display" { model.bigDisplay = true }
+        if name?.hasPrefix("close") == true, let other = model.running(pc) { DispatchQueue.main.async { model.player.ask(about: other, before: games[2], on: pc) } }
         if name == "first" { DispatchQueue.main.async { model.play(games[0], on: pc) } }
     }
 }

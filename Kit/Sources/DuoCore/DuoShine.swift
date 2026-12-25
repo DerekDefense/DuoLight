@@ -31,9 +31,9 @@ extension PCClient {
     }
 
     private func shine(_ change: ShineChange?) throws(PCError) -> ShineStatus {
-        guard let certificate = pc.certificate else { throw .notPaired }
+        guard pc.paired else { throw .notPaired }
         let body = change.flatMap { try? JSONEncoder().encode($0) }
-        let answer = try send("/duoshine/stream", pinned: certificate, post: body, timeout: 4000)
+        let answer = try send("/duoshine/stream", pinned: pc.id, post: body, timeout: 4000)
         guard answer.status == 200 else { throw .refused("DuoShine answered \(answer.status).") }
         do { return try JSONDecoder().decode(ShineStatus.self, from: answer.body) } catch { throw .confused("DuoShine's answer") }
     }

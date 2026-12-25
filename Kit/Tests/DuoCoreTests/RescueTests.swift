@@ -68,7 +68,7 @@ final class RescueTests: XCTestCase {
         let port = UInt16(bigEndian: address.sin_port)
 
         let identity = try XCTUnwrap(Identity.make())
-        var pc = PC(id: "x", name: "x", address: "127.0.0.1", port: port); pc.certificate = identity.certificate
+        let pc = PC(id: "x", name: "x", address: "127.0.0.1", port: port, paired: true)
         let client = PCClient(pc, identity, securePort: port)
         var info = self.pc; info.securePort = port; info.paired = true
         for _ in 0..<2 {      // twice: the first must have let go of the engine

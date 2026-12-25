@@ -24,20 +24,19 @@ public struct Identity: Codable, Sendable {
     }
 }
 
-/// A PC this device knows.
+/// A PC this device knows. Saved as it stands: later versions may only add fields that can be missing.
 public struct PC: Identifiable, Codable, Equatable, Sendable {
-    public var id: String
+    /// Its public key, as the engine writes it ("spki-…"). A PC is whoever proves to hold this key; everything else may change.
+    public let id: String
     public var name: String
     public var address: String
     public var port: UInt16
-    /// The certificate it showed while pairing. Nothing else is accepted from it afterwards.
-    public var certificate: String?
+    public var paired: Bool
     public var mac: String?
     public var lastPlayed: Date?
-    public var paired: Bool { certificate != nil }
 
-    public init(id: String, name: String, address: String, port: UInt16 = 47989, certificate: String? = nil, mac: String? = nil) {
-        self.id = id; self.name = name; self.address = address; self.port = port; self.certificate = certificate; self.mac = mac
+    public init(id: String, name: String, address: String, port: UInt16 = 47989, paired: Bool = false, mac: String? = nil) {
+        self.id = id; self.name = name; self.address = address; self.port = port; self.paired = paired; self.mac = mac
     }
 }
 
@@ -49,7 +48,9 @@ public struct Game: Identifiable, Codable, Hashable, Sendable {
 }
 
 public enum PCError: Error, Equatable, Sendable {
-    case unreachable, timedOut, stranger, notPaired, wrongPIN, pairingBusy, cancelled
+    case unreachable, timedOut, stranger, authority, notPaired, noPIN, wrongPIN, wrongPC, pairingBusy, cancelled
+    /// This game runs on the PC, and nobody has agreed to close it.
+    case otherGame(Int)
     case refused(String)
     case confused(String)
 
@@ -57,8 +58,12 @@ public enum PCError: Error, Equatable, Sendable {
         switch self {
         case .unreachable: "The PC doesn't answer. Is it on, and on the same network?"
         case .timedOut: "The PC took too long to answer."
-        case .stranger: "Something at this address isn't the PC you paired with. If you reinstalled Sunshine, forget this PC and pair again."
+        case .stranger: "Something at this address isn't the PC DuoLight knows. If you reinstalled Sunshine there, forget this PC and add it again."
         case .notPaired: "This device isn't paired with the PC any more. Pair again to play."
+        case .authority: "This PC's certificate comes from a certificate authority. DuoLight only knows PCs by the certificate Sunshine makes for itself. Go back to that one in Sunshine's settings."
+        case .noPIN: "This device couldn't make a PIN, so nothing was paired. Restart it and try again."
+        case .wrongPC: "Another PC answered than the one you chose, so nothing was paired. Look on the PC whether Sunshine was reinstalled or replaced, then try again."
+        case .otherGame: "Another game is running on the PC."
         case .wrongPIN: "That PIN didn't match. Try again."
         case .pairingBusy: "The PC is already pairing with something. Wait a moment, then try again."
         case .cancelled: "Cancelled."
@@ -70,7 +75,7 @@ public enum PCError: Error, Equatable, Sendable {
 
 /// What the PC says about itself.
 public struct PCInfo: Equatable, Sendable {
-    public var id = "", name = "", version = "", gfeVersion = "", mac: String?
+    public var name = "", version = "", gfeVersion = "", mac: String?
     public var securePort: UInt16 = 47984
     public var paired = false
     public var runningGame: Int?
@@ -137,8 +142,8 @@ public struct PCClient: Sendable {
     }
 
     func ask(_ path: String, _ query: [(String, String)] = [], timeout: UInt32 = 5000) throws(PCError) -> XML {
-        guard let certificate = pc.certificate else { throw .notPaired }
-        let answer = try send(path, common + query, pinned: certificate, timeout: timeout)
+        guard pc.paired else { throw .notPaired }
+        let answer = try send(path, common + query, pinned: pc.id, timeout: timeout)
         guard let xml = XML(answer.body) else { throw .confused("HTTP \(answer.status)") }
         let status = xml.attribute("status_code").flatMap { Int($0) } ?? answer.status
         if status == 401 { throw .notPaired }
@@ -146,13 +151,47 @@ public struct PCClient: Sendable {
         return xml
     }
 
-    public func info(timeout: UInt32 = 3000) throws(PCError) -> PCInfo {
-        // The open port works before pairing and tells the secure port. Afterwards only the secure one is believed.
+    /// What the PC says on its open port, which anyone could say. It works before pairing, and tells the secure port.
+    private func said(timeout: UInt32) throws(PCError) -> PCInfo {
         let open = try send("/serverinfo", common, timeout: timeout)
         guard let xml = XML(open.body), xml["uniqueid"] != nil else { throw .confused("no server info") }
         var info = Self.read(xml)
         info.paired = false
-        if pc.certificate != nil {
+        return info
+    }
+
+    /// The key that the secure port proves to hold.
+    private func key(at port: UInt16, timeout: UInt32) throws(PCError) -> String {
+        let strings = [pc.address, identity.certificate, identity.key].map { strdup($0)! }
+        defer { strings.forEach { free($0) } }
+        var config = SERVER_IDENTITY_CONFIG()
+        config.address = UnsafePointer(strings[0])
+        config.httpsPort = port
+        config.timeoutMs = timeout
+        config.clientCertPem = UnsafePointer(strings[1])
+        config.clientKeyPem = UnsafePointer(strings[2])
+        var shown: PSERVER_IDENTITY?
+        let status = LiFetchServerIdentity(&config, &shown)
+        defer { LiFreeServerIdentity(shown) }
+        switch status {
+        case LI_SID_OK: if let id = shown?.pointee.serverId { return String(cString: id) } else { throw .confused("no key") }
+        case LI_SID_VERIFY_TRUST, LI_SID_HOST_MISMATCH: throw .authority
+        case LI_SID_CONNECT_FAILED: throw .unreachable
+        default: throw .confused("its secure port shows no certificate (\(status))")
+        }
+    }
+
+    /// Who is at this address: a PC by its key, with the name it gives itself.
+    public func find(timeout: UInt32 = 3000) throws(PCError) -> PC {
+        let info = try said(timeout: timeout)
+        return PC(id: try key(at: info.securePort, timeout: timeout), name: info.name, address: pc.address, port: pc.port)
+    }
+
+    /// Asks this PC, and nobody else, how it is. From a paired one everything comes over the secure port.
+    public func info(timeout: UInt32 = 3000) throws(PCError) -> PCInfo {
+        var info = try said(timeout: timeout)
+        if !pc.paired { guard try key(at: info.securePort, timeout: timeout) == pc.id else { throw .stranger } }
+        else {
             var secure = self
             secure.securePort = info.securePort
             do throws(PCError) { info = Self.read(try secure.ask("/serverinfo", timeout: timeout)) }
@@ -164,7 +203,6 @@ public struct PCClient: Sendable {
 
     static func read(_ xml: XML) -> PCInfo {
         var info = PCInfo()
-        info.id = xml["uniqueid"] ?? ""
         info.name = xml["hostname"] ?? "PC"
         info.version = xml["appversion"] ?? ""
         info.gfeVersion = xml["GfeVersion"] ?? ""
@@ -186,25 +224,34 @@ public struct PCClient: Sendable {
     }
 
     public func picture(of game: Game) throws(PCError) -> Data {
-        guard let certificate = pc.certificate else { throw .notPaired }
-        return try send("/appasset", common + [("appid", "\(game.id)"), ("AssetType", "2"), ("AssetIdx", "0")], pinned: certificate, timeout: 10000).body
+        guard pc.paired else { throw .notPaired }
+        return try send("/appasset", common + [("appid", "\(game.id)"), ("AssetType", "2"), ("AssetIdx", "0")], pinned: pc.id, timeout: 10000).body
     }
 
-    public func quit() throws(PCError) { _ = try ask("/cancel", timeout: 10000) }
+    /// The game that runs at this moment.
+    func running() throws(PCError) -> Int? { Self.read(try ask("/serverinfo", timeout: 3000)).runningGame }
 
-    /// Four digits to type on the PC.
-    public static func newPIN() -> String {
-        guard let pin = LiGeneratePairingPin() else { return "0000" }
+    /// Closes this game, and no other that may have started since. Sunshine's /cancel itself takes whatever runs.
+    public func close(_ game: Int) throws(PCError) {
+        guard let now = try running() else { return }
+        guard now == game else { throw .otherGame(now) }
+        _ = try ask("/cancel", timeout: 10000)
+    }
+
+    /// Four digits to type on the PC. Without them there is no pairing.
+    public static func newPIN() throws(PCError) -> String { try newPIN(LiGeneratePairingPin) }
+    static func newPIN(_ make: () -> UnsafeMutablePointer<CChar>?) throws(PCError) -> String {
+        guard let pin = make() else { throw .noPIN }
         defer { LiFreePairingPin(pin) }
         return String(cString: pin)
     }
 
-    /// Waits for the PIN to be typed on the PC, then returns the PC with its certificate.
+    /// Waits for the PIN to be typed on the PC, then returns the PC as paired. The engine ends it if another key than this PC's turns up.
     public func pair(pin: String, info: PCInfo, deviceName: String, stopper: Stopper) throws(PCError) -> PC {
         var config = PAIRING_CONFIG()
         // A number of its own for every try. The PC keeps a try that was broken off for five minutes, and a second with the same number is turned away.
         let number = (0..<4).map { _ in String(UInt32.random(in: 0x1000_0000 ... .max), radix: 16, uppercase: true) }.joined()
-        let strings = [pin, identity.certificate, identity.key, deviceName, info.version, number].map { strdup($0)! }
+        let strings = [pin, identity.certificate, identity.key, deviceName, info.version, number, pc.id].map { strdup($0)! }
         defer { strings.forEach { free($0) } }
         config.pin = UnsafePointer(strings[0])
         config.clientCertPem = UnsafePointer(strings[1])
@@ -212,13 +259,13 @@ public struct PCClient: Sendable {
         config.clientDeviceName = UnsafePointer(strings[3])
         config.appVersion = UnsafePointer(strings[4])
         config.uniqueId = UnsafePointer(strings[5])
+        config.expectedServerId = UnsafePointer(strings[6])
         guard let context = LiAllocatePairingContext(&config) else { throw .confused("couldn't prepare pairing") }
         defer { LiFreePairingContext(context) }
 
         var secure = self
         secure.securePort = info.securePort
         var last: Data?
-        var certificate: String?
         var failure: PCError?
         // However it ends without success, the PC is told, so that it doesn't go on waiting or showing a device that isn't asking any more.
         // The last step out of turn does that; the engine's /unpair is something Sunshine doesn't know.
@@ -230,13 +277,13 @@ public struct PCClient: Sendable {
                 ?? LiNextPairingStep(context, &next, nil, 0)
             switch status {
             case LI_PS_OK:
-                guard let certificate else { throw .confused("no certificate") }
                 var paired = pc
-                paired.certificate = certificate
+                paired.paired = true
                 done = true
                 return paired
             case LI_PS_SEND_REQ: break
             case LI_PS_INCORRECT_PIN: throw .wrongPIN
+            case LI_PS_SERVER_ID_MISMATCH: throw .wrongPC
             case LI_PS_ALREADY_IN_PROGRESS: throw .pairingBusy
             default: throw failure ?? .confused("pairing step failed (\(status))")
             }
@@ -244,12 +291,8 @@ public struct PCClient: Sendable {
             defer { LiFreeHttpRequestData(next) }
             let step = next.pointee
             let target = String(cString: step.path) + (step.query.map { "?" + String(cString: $0) } ?? "")
-            let pinned = step.useHttps ? step.unverifiedCertPem.map { String(cString: $0) } : nil
-            // DuoLight only knows PCs by the certificate they show here. One without can't be checked, so it's refused.
-            if step.useHttps && pinned == nil { throw .confused("no certificate to check") }
-            if let pinned { certificate = pinned }
             do throws(PCError) {
-                last = try secure.request(target, pinned: pinned, timeout: step.timeoutMs, stopper: failure == nil ? stopper : nil).body
+                last = try secure.request(target, pinned: step.useHttps ? pc.id : nil, timeout: step.timeoutMs, stopper: failure == nil ? stopper : nil).body
             } catch {
                 if failure != nil { throw failure! }
                 failure = error

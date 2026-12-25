@@ -38,26 +38,27 @@ With the Sunshine you have, before installing anything.
 7. **Tune.** Press **both middle buttons** (Menu and Options) together. Move with the stick, turn **Detail** up. The strip at the top says what really arrives: anything orange isn't as you asked, and its dial says why. Both middle buttons again to go back.
 
    ![Tuning over a game](docs/duo-tune.jpg)
+8. **Does it ask before it closes a game?** Play one game, then **Leave**. Choose another and play it. It must say which game is still running and wait. **Keep it** brings you home, with the first game still there. Then the same again with the other button. Try it by touch and with the controller (A and B; A counts after a second).
 
 ## C. With DuoShine on SteamOS (6 minutes)
 
-8. **Install.** Turn your present Sunshine off ([how](https://github.com/DerekDefense/DuoShine#steamos); it can stay installed). In Desktop Mode, in Konsole:
+9. **Install.** Turn your present Sunshine off ([how](https://github.com/DerekDefense/DuoShine#steamos); it can stay installed). In Desktop Mode, in Konsole:
    ```bash
    curl -fsSL https://raw.githubusercontent.com/DerekDefense/DuoShine/v1.0.0/steamos/install.sh | bash
    ```
    DuoLight then shows a new PC beside the old one, because DuoShine has an identity of its own. Pair it: choose it, and type its four digits as `duoshine pair 1234` in the same Konsole. The old one stays silent; the menu at the top left can forget it. Return to Gaming Mode.
-9. **Does the game take the Duo's shape?** Play. There should be no black bars, on the inner and on the outer screen. Fold while playing. (If Gaming Mode restarts when you fold, that is a known fault of SteamOS's Gamescope. DuoShine works around it and hasn't touched it in 360 folds; please tell the next agent.)
-10. **Change without a gap.** Turn **Detail** and **Sharpness** while something moves. The picture should not stop.
-11. **PyroWave.** Detail, then the finer knobs, then **Codec: PyroWave**, with **Full colour** on. **Detail** then jumps to 500 Mbps, which it needs, and remembers that apart from the other codecs. Does it stay smooth? What do the ms at the top say, next to HEVC?
-12. **HDR.** *This is the second big question.* Switch to Desktop Mode, and in Konsole: `duoshine screen on`. It says *Ready*. Then **Return to Gaming Mode**. From here on the TV stays dark. After about 20 seconds open the PC in DuoLight and play. Turn on HDR in Steam's display settings and in the game. The strip should say **HDR**. (With Decky, the switch *A screen for your device* does the same from inside Gaming Mode.)
+10. **Does the game take the Duo's shape?** Play. There should be no black bars, on the inner and on the outer screen. Fold while playing. (If Gaming Mode restarts when you fold, that is a known fault of SteamOS's Gamescope. DuoShine works around it and hasn't touched it in 360 folds; please tell the next agent.)
+11. **Change without a gap.** Turn **Detail** and **Sharpness** while something moves. The picture should not stop.
+12. **PyroWave.** Detail, then the finer knobs, then **Codec: PyroWave**, with **Full colour** on. **Detail** then jumps to 500 Mbps, which it needs, and remembers that apart from the other codecs. Does it stay smooth? What do the ms at the top say, next to HEVC?
+13. **HDR.** *This is the second big question.* Switch to Desktop Mode, and in Konsole: `duoshine screen on`. It says *Ready*. Then **Return to Gaming Mode**. From here on the TV stays dark. After about 20 seconds open the PC in DuoLight and play. Turn on HDR in Steam's display settings and in the game. The strip should say **HDR**. (With Decky, the switch *A screen for your device* does the same from inside Gaming Mode.)
 
     If the TV shows Gaming Mode after all, it didn't work and went back by itself: `duoshine screen` in Desktop Mode says why.
-13. **Back.** Restart the PC from Steam's menu on the device. The TV must have Gaming Mode as before. If nothing is left to press, hold the PC's power button: a restart always brings the TV back.
-14. In Desktop Mode, in Konsole: `duoshine check`. Keep what it prints; the second half is from Gaming Mode.
+14. **Back.** Restart the PC from Steam's menu on the device. The TV must have Gaming Mode as before. If nothing is left to press, hold the PC's power button: a restart always brings the TV back.
+15. In Desktop Mode, in Konsole: `duoshine check`. Keep what it prints; the second half is from Gaming Mode.
 
 ## D. The big display (2 minutes)
 
-15. Connect it to the iPad and play. The game goes to the display, the dials stay on the iPad. The strip should say 3840×2160, 120 fps, HDR.
+16. Connect it to the iPad and play. The game goes to the display, the dials stay on the iPad. The strip should say 3840×2160, 120 fps, HDR.
 
     <img src="docs/ipad-display.jpg" width="360" alt="The iPad while a big display has the game: the lens above, the dials below">
 

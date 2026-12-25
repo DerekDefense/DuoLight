@@ -36,9 +36,9 @@ jobs:
           - device: iPhone Duo
             stages: home tune compare
           - device: iPhone Duo
-            stages: table tabletune pair first
+            stages: table tabletune pair first close closesteam
           - device: iPad Pro 13-inch (M5)
-            stages: home tune compare display about
+            stages: home tune compare display about close closesteam
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
