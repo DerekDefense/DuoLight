@@ -103,6 +103,8 @@ It named two concerns in DuoLight, and following them up gave four changes. They
 
 `pcs.json` has a new form, and lists from 1.0.0 are not read. From here on only add fields that may be missing. Certificates from an authority are still refused, now with a reason.
 
+The App run 51849904664 is green, and the question was looked at on the simulated Duo's outer screen and the iPad (`-stage close`, `-stage closesteam`). The buttons were not pressed in the app, by hand or controller: step 8 of [TRY-IT.md](TRY-IT.md) is for that.
+
 ## Tried and dropped
 
 - Asking iOS to lay the game down when a Duo is opened flat from the laptop's position (`requestGeometryUpdate`): ignored on the simulator's inner screen. It turns with the device.
