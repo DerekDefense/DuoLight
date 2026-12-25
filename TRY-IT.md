@@ -1,0 +1,60 @@
+# Try it: 15 minutes
+
+What only your machines can answer. Do the parts in order: each is useful even if you stop there. If something fails, note the number, tap **ⓘ, Read the report** in the app, and carry on with the next.
+
+Have ready: the iPhone Duo, the iPad, a controller, the SteamOS PC with a game that has HDR, and the USB-C display.
+
+## Get it on your devices (once, about 5 minutes)
+
+1. On a Mac with Xcode 27.1: `git clone https://github.com/DerekDefense/DuoLight`, open `DuoLight.xcodeproj`.
+2. Click *DuoLight* at the top left, then *Signing & Capabilities*, and choose your team.
+3. Connect the Duo, choose it at the top, press ▶. The first time, allow it on the phone under *Settings, General, VPN & Device Management*. Then the same with the iPad.
+
+## A. Without a PC (4 minutes)
+
+![The home screen](docs/duo-home.jpg)
+
+1. **Does it decode fast enough?** Duo: **ⓘ**, then **Check decoding speed**. Wait 20 seconds. *This is the first of the two big questions.* PyroWave can be used at 120 Hz if its three lines show under 8.3 ms. Do it on the iPad too.
+2. **Is the picture right?** **Try the picture**, on the inner screen. The lamps should be clearly brighter than white, and nothing should stutter.
+3. **Can you see the difference?** Choose a dial, for example Colour, and tap **See the difference** until the line says *As if 4:2:0* beside *4:4:4, as sent*. Drag it over the thin coloured wires, and zoom in with two fingers.
+
+   ![Comparing](docs/duo-compare.jpg)
+4. **Folding.** Fold halfway: the picture goes to the upper half, the dials to the lower. Close it: it goes on outside. Open it again. It should never start over.
+
+   ![Half folded](docs/duo-table.jpg)
+
+## B. Your PC as it is (3 minutes)
+
+With the Sunshine you have, before installing anything.
+
+5. **Pair.** The PC should appear by itself. Press **A** or tap it, and type the four digits on the PC. Your games should be there.
+6. **Play** something for a minute with the controller. Try rumble, and all buttons.
+7. **Tune.** Press **both middle buttons** (Menu and Options) together. Move with the stick, turn **Detail** up. The strip at the top says what really arrives: anything orange isn't as you asked, and its dial says why. Both middle buttons again to go back.
+
+   ![Tuning over a game](docs/duo-tune.jpg)
+
+## C. With DuoShine on SteamOS (6 minutes)
+
+8. **Install.** Stop your present Sunshine. In Desktop Mode, in Konsole:
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/DerekDefense/DuoShine/main/steamos/install.sh | bash
+   ```
+   Go back to Gaming Mode and pair again (`duoshine pair 1234` in Konsole, or the panel if you use Decky).
+9. **Does the game take the Duo's shape?** Play. There should be no black bars, on the inner and on the outer screen. Fold while playing.
+10. **Change without a gap.** Turn **Detail** and **Sharpness** while something moves. The picture should not stop.
+11. **PyroWave.** Detail, then the finer knobs, then **Codec: PyroWave**, with **Full colour** on. Does it stay smooth? What do the ms at the top say, next to HEVC?
+12. **HDR.** *This is the second big question.* In Konsole: `duoshine screen on`, or the switch in the panel. The TV goes dark and Gaming Mode comes back on the device after some seconds. Turn on HDR in Steam's display settings and in the game. The strip should say **HDR**.
+13. **Back.** `duoshine screen off`, or restart the PC. The TV must have Gaming Mode as before.
+14. In Konsole: `duoshine check`. Keep what it prints.
+
+## D. The big display (2 minutes)
+
+15. Connect it to the iPad and play. The game goes to the display, the dials stay on the iPad. The strip should say 3840×2160, 120 fps, HDR.
+
+    ![On the iPad under a big display](docs/ipad-tune.jpg)
+
+## Tell the next agent
+
+Paste into a new session: which numbers failed, the text of **ⓘ, Read the report** from the Duo and the iPad (read it first; it has no names, addresses or keys in it), and what `duoshine check` printed.
+
+If you have a minute for Windows: [DuoShine's README](https://github.com/DerekDefense/DuoShine#windows) says how. Nothing of that part has been tried.

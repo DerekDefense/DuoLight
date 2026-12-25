@@ -82,7 +82,7 @@ final class Deck {
         if player.figures.picture?.fullColour == true { all.append(.halfColour) }
         if player.figures.picture?.hdr == true { all.append(.ordinaryRange) }
         // On the colour dial the colour ones come first.
-        if current.id == "colour" { all.sort { a, _ in a != .before } }
+        if current.id == "colour" { all = all.filter { $0 != .before } + all.filter { $0 == .before } }
         return all
     }
     func nextComparison() {
