@@ -169,12 +169,13 @@ final class Model {
 enum Staging {
     static let name: String? = UserDefaults.standard.string(forKey: "stage")
     static var isOn: Bool { name != nil }
+    static var onTable: Bool { name?.hasPrefix("table") == true }
     @MainActor static func set(_ model: Model) {
         setvbuf(stdout, nil, _IONBF, 0)
         var pc = PC(id: "stage", name: "Living room PC", address: "192.0.2.1"); pc.certificate = name == "pair" ? nil : "-"
         var info = PCInfo(); info.id = pc.id; info.name = pc.name; info.paired = pc.certificate != nil; info.runningGame = 2; info.duoShine = 1; info.codecs = -1
         let games = ["Gaming Mode", "Night Harbour", "Paper Kingdoms", "Orbit Nine", "Desktop"].enumerated().map { Game(id: $0.offset + 1, name: $0.element) }
         model.stage(pc, games, info, pairing: name == "pair" ? .waiting(pc, pin: "4821") : .none)
-        if ["play", "tune", "compare", "table"].contains(name) { DispatchQueue.main.async { model.player.playSample() } }
+        if ["play", "tune", "compare", "table", "tabletune"].contains(name) { DispatchQueue.main.async { model.player.playSample() } }
     }
 }

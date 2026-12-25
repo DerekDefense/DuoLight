@@ -86,7 +86,7 @@ struct RootView: View {
 
     private var onItsSide: Bool {
         if UIDevice.current.userInterfaceIdiom == .pad { return Staging.isOn }
-        return player.phase != .idle && model.hinge != .half && Staging.name != "table"
+        return player.phase != .idle && model.hinge != .half && !Staging.onTable
     }
 
     var body: some View {

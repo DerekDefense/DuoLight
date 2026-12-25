@@ -10,7 +10,7 @@ struct PlayView: View {
     @State private var hide: Task<Void, Never>?
 
     /// Half folded, the game takes one half and the controls the other.
-    private var onTable: Bool { model.hinge == .half || Staging.name == "table" }
+    private var onTable: Bool { model.hinge == .half || Staging.onTable }
 
     var body: some View {
         Group {
