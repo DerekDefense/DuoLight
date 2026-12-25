@@ -23,7 +23,13 @@ final class SamplePlayer: @unchecked Sendable {
 
     func start() {
         let timer = DispatchSource.makeTimerSource(flags: .strict, queue: queue)
-        timer.schedule(deadline: .now(), repeating: 1.0 / Double(clip.fps), leeway: .microseconds(100))
+        // A simulator decodes in software and can't keep up with more.
+        #if targetEnvironment(simulator)
+        let fps = 15
+        #else
+        let fps = clip.fps
+        #endif
+        timer.schedule(deadline: .now(), repeating: 1.0 / Double(fps), leeway: .microseconds(100))
         timer.setEventHandler { [weak self] in self?.step() }
         timer.resume()
         self.timer = timer
@@ -35,7 +41,12 @@ final class SamplePlayer: @unchecked Sendable {
         let frame = clip.frames[index], begun = GameStream.now, stamp = shown &* UInt32(90000 / clip.fps)
         index = (index + 1) % clip.frames.count; shown &+= 1
         figures.sampleArrived(bytes: CMSampleBufferGetTotalSampleSize(frame), at: begun)
-        VTDecompressionSessionDecodeFrame(session, sampleBuffer: frame, flags: [._EnableAsynchronousDecompression, ._1xRealTimePlayback], infoFlagsOut: nil) { [pictures, facts] status, _, image, _, _ in
+        #if targetEnvironment(simulator)
+        let flags: VTDecodeFrameFlags = []      // its decoder is software, and hands over pictures it is still working on
+        #else
+        let flags: VTDecodeFrameFlags = [._EnableAsynchronousDecompression, ._1xRealTimePlayback]
+        #endif
+        VTDecompressionSessionDecodeFrame(session, sampleBuffer: frame, flags: flags, infoFlagsOut: nil) { [pictures, facts] status, _, image, _, _ in
             guard status == noErr, let image else { return }
             let now = GameStream.now
             pictures.add(Picture(.buffer(image), facts: facts, fullRange: false, stamp: stamp, ready: now, decode: Double(now - begun) / 1000))

@@ -165,11 +165,18 @@ final class Model {
     }
 }
 
-/// `-stage home|pair|play|tune|compare|table|checks` shows a screen without a PC, for taking pictures on a simulator.
+/// `-stage home|pair|play|tune|compare|table|about|checks` shows a screen without a PC, for taking pictures on a simulator.
 enum Staging {
     static let name: String? = UserDefaults.standard.string(forKey: "stage")
     static var isOn: Bool { name != nil }
     @MainActor static func set(_ model: Model) {
+        setvbuf(stdout, nil, _IONBF, 0)
+        // A tablet on a stand lies on its side.
+        if UIDevice.current.userInterfaceIdiom == .pad {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                for case let scene as UIWindowScene in UIApplication.shared.connectedScenes { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .landscapeRight)) }
+            }
+        }
         var pc = PC(id: "stage", name: "Living room PC", address: "192.0.2.1"); pc.certificate = name == "pair" ? nil : "-"
         var info = PCInfo(); info.id = pc.id; info.name = pc.name; info.paired = pc.certificate != nil; info.runningGame = 2; info.duoShine = 1; info.codecs = -1
         let games = ["Gaming Mode", "Night Harbour", "Paper Kingdoms", "Orbit Nine", "Desktop"].enumerated().map { Game(id: $0.offset + 1, name: $0.element) }

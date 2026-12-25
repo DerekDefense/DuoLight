@@ -33,8 +33,7 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     top
                     Spacer(minLength: 8)
-                    middle(wide)
-                    Spacer(minLength: 8)
+                    middle(wide).padding(.bottom, wide ? 26 : 40)
                     if let pc, pc.paired, !games.isEmpty { shelf(pc, height: min(space.size.height * (wide ? 0.34 : 0.27), 260)) }
                 }
                 .padding(.vertical, 18)
@@ -51,7 +50,7 @@ struct HomeView: View {
             case .about: AboutView()
             }
         }
-        .onAppear { if Staging.name == "checks" { sheet = .about } }
+        .onAppear { if ["checks", "about"].contains(Staging.name) { sheet = .about } }
     }
 
     // MARK: Parts
@@ -121,7 +120,7 @@ struct HomeView: View {
                     headline("Close \(other.name)?", "It’s still running on \(pc.name). Anything it hasn’t saved is lost.")
                     HStack(spacing: 14) {
                         BigButton(next.id == other.id ? "Close it" : "Close it and play", next.id == other.id ? "stop.fill" : "play.fill") { goOn(next, on: pc) }
-                        Button("Keep it") { asking = nil }.buttonStyle(.glass).controlSize(.large)
+                        SmallButton("Keep it", .back) { asking = nil }
                     }
                 } else if games.indices.contains(chosen) {
                     let game = games[chosen], running = model.info(pc)?.runningGame == game.id
@@ -131,10 +130,7 @@ struct HomeView: View {
                     }
                     HStack(spacing: 14) {
                         BigButton(running ? "Continue" : "Play", "play.fill") { start(game, on: pc) }
-                        if running {
-                            Button("Close it") { asking = game }.buttonStyle(.glass).controlSize(.large)
-                            if !model.pads.connected.isEmpty { Hint(.second, "Close it") }
-                        }
+                        if running { SmallButton("Close it", .second) { asking = game } }
                         if model.pads.used || !model.pads.connected.isEmpty { Hint(.first, "Try the picture") }
                     }
                 } else { headline(pc.name, "Reading its games…"); ProgressView() }
@@ -226,15 +222,24 @@ struct HomeView: View {
 struct Cover: View {
     let game: Game, image: UIImage?, letters: Bool
 
-    private var seed: Double { Double(game.name.unicodeScalars.reduce(UInt32(5381)) { $0 &* 33 &+ $1.value } % 1000) / 1000 }
+    /// Dark, middle and light of one mood each, so that made-up covers look well beside each other and beside real ones.
+    private static let moods: [(SIMD3<Double>, SIMD3<Double>, SIMD3<Double>)] = [
+        ([0.05, 0.08, 0.25], [0.18, 0.27, 0.62], [0.45, 0.68, 0.95]), ([0.22, 0.05, 0.08], [0.70, 0.24, 0.16], [0.98, 0.68, 0.36]),
+        ([0.02, 0.14, 0.14], [0.08, 0.40, 0.38], [0.52, 0.84, 0.66]), ([0.14, 0.05, 0.24], [0.44, 0.20, 0.60], [0.90, 0.54, 0.76]),
+        ([0.02, 0.12, 0.22], [0.05, 0.42, 0.58], [0.48, 0.86, 0.88]), ([0.22, 0.04, 0.16], [0.68, 0.18, 0.40], [0.98, 0.62, 0.58]),
+        ([0.16, 0.11, 0.08], [0.56, 0.40, 0.26], [0.94, 0.80, 0.58]), ([0.07, 0.09, 0.13], [0.28, 0.35, 0.46], [0.70, 0.78, 0.88]),
+    ]
+    private static func colour(_ c: SIMD3<Double>) -> Color { Color(red: c.x, green: c.y, blue: c.z) }
+    private var number: Int { Int(game.name.unicodeScalars.reduce(UInt32(2166136261)) { ($0 ^ $1.value) &* 16777619 } >> 8) }
 
     var body: some View {
         if let image, image.size.height > image.size.width { Image(uiImage: image).resizable().scaledToFill() }
         else {
             GeometryReader { g in
-                let a = Color(hue: seed, saturation: 0.75, brightness: 0.75), b = Color(hue: (seed + 0.12).truncatingRemainder(dividingBy: 1), saturation: 0.85, brightness: 0.35), c = Color(hue: (seed + 0.55).truncatingRemainder(dividingBy: 1), saturation: 0.6, brightness: 0.9)
-                MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.5], [Float(0.3 + seed * 0.4), 0.45], [1, 0.6], [0, 1], [0.5, 1], [1, 1]],
-                             colors: [b, a, b, a, c, a, b, b, .black])
+                let mood = Self.moods[number % Self.moods.count], lean = Float(number / 8 % 100) / 100
+                let dark = Self.colour(mood.0), middle = Self.colour(mood.1), light = Self.colour(mood.2)
+                MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.45], [0.25 + lean * 0.5, 0.35 + lean * 0.15], [1, 0.5], [0, 1], [0.5, 1], [1, 1]],
+                             colors: [middle, light, middle, dark, middle, dark, dark, dark, .black])
                 if letters {
                     Text(game.name).font(.system(size: g.size.width * 0.14, weight: .heavy).width(.expanded)).foregroundStyle(.white)
                         .lineLimit(3).minimumScaleFactor(0.6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(g.size.width * 0.1)
@@ -283,6 +288,20 @@ struct AddView: View {
     private func add() {
         busy = true
         Task { problem = await model.add(address: address.trimmingCharacters(in: .whitespaces)); busy = false; if problem == nil { dismiss() } }
+    }
+}
+
+struct SmallButton: View {
+    let title: String, press: Press, action: () -> Void
+    @Environment(Model.self) private var model
+    init(_ title: String, _ press: Press, action: @escaping () -> Void) { self.title = title; self.press = press; self.action = action }
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 8) {
+                if !model.pads.connected.isEmpty { Image(systemName: Hint.symbol(press, model.pads)) }
+                Text(title)
+            }.font(.body.weight(.medium)).padding(.horizontal, 6).padding(.vertical, 4)
+        }.buttonStyle(.glass).controlSize(.large)
     }
 }
 

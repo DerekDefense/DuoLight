@@ -13,7 +13,16 @@ permissions:
   contents: read
 
 jobs:
-  # Building and photographing on one Mac, because waiting for a second one takes longer than building twice.
+  # For real devices. Kept apart from the pictures, so each gets a Mac of its own.
+  compile:
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: tools/check_on_mac.sh compile
+
   look:
     runs-on: xcode-27
     timeout-minutes: 60
@@ -22,13 +31,11 @@ jobs:
       matrix:
         include:
           - device: iPhone Duo
-            stages: home pair tune play compare table checks
+            stages: home pair tune play compare table
           - device: iPad Pro 13-inch (M5)
-            stages: home tune compare checks
+            stages: home tune compare about
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - if: matrix.device == 'iPhone Duo'
-        run: tools/check_on_mac.sh compile
       - run: tools/check_on_mac.sh look "${{ matrix.device }}" ${{ matrix.stages }}
