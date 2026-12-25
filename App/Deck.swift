@@ -167,19 +167,26 @@ struct DeckOverlay: View {
 
 struct DialRow: View {
     let deck: Deck
-    var large = false
+    var large = false, rows = 1
     @Environment(Player.self) private var player
     var body: some View {
         GlassEffectContainer(spacing: 14) {
-            HStack(spacing: large ? 14 : 10) {
-                ForEach(Array(Dials.all.enumerated()), id: \.element.id) { i, dial in
-                    DialFace(name: dial.name, symbol: dial.symbol, info: dial.main, value: player.setup[dial.main.knob], actual: actual(dial.main.knob), focused: i == deck.dial, large: large) {
-                        deck.dial = i
-                    } turn: { player.set(dial.main.knob, to: $0) } more: { deck.dial = i; deck.knob = 0 }
+            VStack(spacing: 10) {
+                ForEach(0..<rows, id: \.self) { row in
+                    HStack(spacing: large ? 14 : 10) {
+                        let each = Dials.all.count / rows
+                        ForEach(row * each..<(row + 1) * each, id: \.self) { i in face(i) }
+                    }
                 }
             }
         }
         .frame(maxWidth: large ? .infinity : 760)
+    }
+    private func face(_ i: Int) -> some View {
+        let dial = Dials.all[i]
+        return DialFace(name: dial.name, symbol: dial.symbol, info: dial.main, value: player.setup[dial.main.knob], actual: actual(dial.main.knob), focused: i == deck.dial, large: large) {
+            deck.dial = i
+        } turn: { player.set(dial.main.knob, to: $0) } more: { deck.dial = i; deck.knob = 0 }
     }
     /// A warning mark where what arrives isn't what was asked for.
     private func actual(_ knob: Knob) -> Bool { player.why(knob) == nil }
@@ -313,29 +320,33 @@ struct DeckHints: View {
     @Environment(Model.self) private var model
     var body: some View {
         GlassEffectContainer(spacing: 10) {
-            HStack(spacing: 10) {
-                if !deck.comparisons.isEmpty { chip(deck.comparison == nil ? "See the difference" : "Next", .first, "rectangle.split.2x1") { deck.nextComparison() } }
-                if deck.isOwn, deck.comparison == nil { chip("Use for every game", .second, "square.stack") { deck.useEverywhere() } }
-                Spacer(minLength: 0)
-                // The dial can still be turned, up and down.
-                if deck.comparison != nil {
-                    Text(deck.info.name + "  " + deck.info.text(player.setup[deck.info.knob])).contentTransition(.numericText())
-                        .font(.footnote.weight(.semibold)).lineLimit(1).foregroundStyle(.white.opacity(0.85)).padding(.horizontal, 14).frame(height: 44).glassEffect()
-                    Spacer(minLength: 0)
-                }
-                if deck.comparison != nil { chip("Dials", .back, "checkmark") { deck.compare(nil) } }
-                else if player.sample { chip("Leave", .back, "xmark") { player.stop() } }
-                else {
-                    chip("Leave", nil, "chevron.left") { player.stop() }
-                    chip("Done", .back, "checkmark") { deck.close() }
-                }
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) { doing; Spacer(minLength: 0); leaving }
+                VStack(alignment: .leading, spacing: 10) { HStack(spacing: 10) { doing }; HStack(spacing: 10) { Spacer(minLength: 0); leaving } }
             }
         }
         .frame(maxWidth: 760)
     }
+    @ViewBuilder private var doing: some View {
+        if !deck.comparisons.isEmpty { chip(deck.comparison == nil ? "See the difference" : "Next", .first, "rectangle.split.2x1") { deck.nextComparison() } }
+        if deck.isOwn, deck.comparison == nil { chip("Use for every game", .second, "square.stack") { deck.useEverywhere() } }
+        // The dial can still be turned, up and down.
+        if deck.comparison != nil {
+            Text(deck.info.name + "  " + deck.info.text(player.setup[deck.info.knob])).contentTransition(.numericText())
+                .font(.footnote.weight(.semibold)).lineLimit(1).fixedSize().foregroundStyle(.white.opacity(0.85)).padding(.horizontal, 14).frame(height: 44).glassEffect()
+        }
+    }
+    @ViewBuilder private var leaving: some View {
+        if deck.comparison != nil { chip("Dials", .back, "checkmark") { deck.compare(nil) } }
+        else if player.sample { chip("Leave", .back, "xmark") { player.stop() } }
+        else {
+            chip("Leave", nil, "chevron.left") { player.stop() }
+            chip("Done", .back, "checkmark") { deck.close() }
+        }
+    }
     private func chip(_ words: String, _ press: Press?, _ symbol: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            HStack(spacing: 6) { Image(systemName: press.map { model.pads.connected.isEmpty ? symbol : Hint.symbol($0, model.pads) } ?? symbol); Text(words).lineLimit(1) }
+            HStack(spacing: 6) { Image(systemName: press.map { model.pads.connected.isEmpty ? symbol : Hint.symbol($0, model.pads) } ?? symbol); Text(words).lineLimit(1).fixedSize() }
                 .font(.footnote.weight(.semibold)).padding(.horizontal, 14).frame(height: 44)
         }
         .buttonStyle(.plain).foregroundStyle(.white).glassEffect(.regular.interactive())
@@ -379,8 +390,12 @@ struct LowerDeck: View {
     @Environment(Player.self) private var player
     @Environment(Model.self) private var model
 
-    var body: some View {
-        VStack(spacing: 14) {
+    var body: some View { GeometryReader { space in content(space.size) }.background(Color(white: 0.05)) }
+
+    private func content(_ size: CGSize) -> some View {
+        // An iPad has room for large dials; half of a Duo takes six small ones, or three and three when it is held like a book.
+        let large = size.width > 780, rows = size.width < 560 ? 2 : 1
+        return VStack(spacing: 14) {
             HStack {
                 Picker("Page", selection: $deck.page) { ForEach(Deck.Page.allCases, id: \.self) { Text($0.rawValue) } }.pickerStyle(.segmented).frame(maxWidth: 340)
                 Spacer()
@@ -392,7 +407,7 @@ struct LowerDeck: View {
                 if model.bigDisplay { Breakdown() }
                 Spacer(minLength: 0)
                 Advice(deck: deck)
-                if deck.knob != nil { KnobRow(deck: deck, large: true) } else { DialRow(deck: deck, large: true) }
+                if deck.knob != nil { KnobRow(deck: deck, large: large) } else { DialRow(deck: deck, large: large, rows: rows) }
                 Spacer(minLength: 0)
                 DeckHints(deck: deck)
             case .lens: LensPad()
@@ -401,7 +416,6 @@ struct LowerDeck: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(white: 0.05))
         .foregroundStyle(.white)
         .sensoryFeedback(.selection, trigger: deck.dial)
     }
