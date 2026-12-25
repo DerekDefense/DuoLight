@@ -21,6 +21,7 @@ final class Deck {
     private(set) var zoom: Float = 1
     @ObservationIgnored private var centre = SIMD2<Float>(0.5, 0.5)
     @ObservationIgnored private var ticker: Task<Void, Never>?
+    @ObservationIgnored private var glide: Task<Void, Never>?
     @ObservationIgnored private var stick = (SIMD2<Float>.zero, SIMD2<Float>.zero, Float(0))
 
     var current: Dial { Dials.all[dial] }
@@ -40,6 +41,7 @@ final class Deck {
         ticker?.cancel()
         pads?.sticks = nil
         compare(nil)
+        glide?.cancel()
         zoom = 1; centre = [0.5, 0.5]
         draw()
         pads?.give(toInterface: nil)
@@ -90,10 +92,31 @@ final class Deck {
         guard let now = comparison, let i = all.firstIndex(of: now) else { compare(all.first); return }
         compare(i + 1 < all.count ? all[i + 1] : nil)
     }
+    /// Shows it, and glides to the place in the picture where it shows most. The triggers go closer or back out.
     func compare(_ what: Comparison?) {
         comparison = what
-        if what != nil { line = 0.5 } else { zoom = 1; centre = [0.5, 0.5] }
+        if what != nil { line = 0.5 }
         draw()
+        glide?.cancel()
+        let picture = player?.pictures.latest
+        glide = Task { [weak self] in
+            var goal: (zoom: Float, centre: SIMD2<Float>) = (1, [0.5, 0.5])
+            if let what {
+                guard let spot = await Task.detached(operation: { picture?.spot(for: what) }).value else { return }
+                goal = (4, spot)
+            }
+            guard let self, !Task.isCancelled else { return }
+            let from = (zoom: self.zoom, centre: self.centre)
+            guard from.zoom != goal.zoom || from.centre != goal.centre else { return }
+            for step in 1...36 {
+                try? await Task.sleep(for: .milliseconds(16))
+                if Task.isCancelled { return }
+                let t = Float(step) / 36, ease = t * t * (3 - 2 * t)
+                self.zoom = from.zoom * pow(goal.zoom / from.zoom, ease)
+                self.centre = from.centre + (goal.centre - from.centre) * ease
+                self.draw()
+            }
+        }
     }
 
     var sides: (String, String) {
@@ -110,12 +133,13 @@ final class Deck {
     private func tick() {
         let (_, right, pull) = stick
         guard right != .zero || abs(pull) > 0.05 else { return }
+        glide?.cancel()
         if abs(pull) > 0.05 { zoom = (zoom * (1 + pull * 0.03)).clamped(to: 1...8) }
         if zoom > 1, right != .zero { centre = simd_clamp(centre + SIMD2(right.x, -right.y) * 0.012 / zoom, SIMD2(0, 0), SIMD2(1, 1)) }
         else if comparison != nil { line = (line + right.x * 0.012).clamped(to: 0...1) }
         draw()
     }
-    func pinch(_ factor: Float) { zoom = factor.clamped(to: 1...8); draw() }
+    func pinch(_ factor: Float) { glide?.cancel(); zoom = factor.clamped(to: 1...8); draw() }
 
     private func draw() {
         guard let player else { return }
@@ -133,7 +157,7 @@ final class Deck {
     func stage(_ name: String?) {
         guard let name else { return }
         if name == "play" { close() }
-        if name == "compare" { dial = 3; knob = 1; Task { try? await Task.sleep(for: .seconds(3)); compare(.halfColour); pinch(3) } }
+        if name == "compare" { dial = 3; knob = 1; Task { try? await Task.sleep(for: .seconds(3)); compare(.halfColour) } }
         if name == "table" { show(); page = .lens }
         if name == "tabletune" { show(); page = .tune; dial = 3 }
     }

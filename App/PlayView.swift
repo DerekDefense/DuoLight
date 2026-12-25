@@ -139,6 +139,7 @@ struct GameOnScreen: View {
 /// The line between two versions of the picture, with a name on each side.
 struct CompareLine: View {
     let deck: Deck
+    @State private var pinched: Float?
     var body: some View {
         GeometryReader { space in
             let x = space.size.width * CGFloat(deck.line)
@@ -150,6 +151,11 @@ struct CompareLine: View {
             }
             .contentShape(.rect)
             .gesture(DragGesture(minimumDistance: 0).onChanged { deck.move(line: Float($0.location.x / space.size.width)) })
+            .simultaneousGesture(MagnifyGesture().onChanged { pinch in
+                let from = pinched ?? deck.zoom
+                pinched = from
+                deck.pinch(from * Float(pinch.magnification))
+            }.onEnded { _ in pinched = nil })
         }
     }
     private func tag(_ words: String) -> some View {

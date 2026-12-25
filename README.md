@@ -33,7 +33,7 @@ Everything works with the controller alone, and by touch. The hints on the scree
 | Choose, turn | left stick or D-pad | slide on a dial |
 | Finer settings of a dial | A | tap the dial |
 | See the difference | X | the button of that name |
-| Move the line, zoom | right stick, triggers | drag, two fingers |
+| Move the line, zoom | right stick or D-pad, triggers | drag, two fingers |
 | Back to the game | both middle buttons, or B | **Done** |
 | Leave, and the game waits on the PC | from Tune, **Leave** | tap the game, then **Leave** |
 | Close a game on the PC | Y on the home screen, asks first | **Close it** |
@@ -48,7 +48,7 @@ What you change belongs to the game and the screen you are on, and comes back by
 
 ![4:2:0 beside 4:4:4](docs/duo-compare.jpg)
 
-A line across the live game: the picture as it was on one side, as it is on the other. For 4:4:4 and HDR it shows what they add by imitating the lesser version of the same frame, so both sides are the same moment. Drag the line, and zoom in to the pixels.
+A line across the live game: the picture as it was on one side, as it is on the other. For 4:4:4 and HDR it shows what they add by imitating the lesser version of the same frame, so both sides are the same moment. And it doesn't leave you searching: it measures where in the present picture the difference is greatest, and glides there. Drag the line, go closer with the triggers or two fingers, and turn the dial up and down meanwhile.
 
 ### The strip that tells the truth
 

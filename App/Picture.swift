@@ -22,6 +22,45 @@ final class Picture: @unchecked Sendable {
     }
 }
 
+extension Picture {
+    /// The place in this picture where full colour, or HDR, adds the most, so that the eye can be taken there. From 0 to 1.
+    func spot(for comparison: Comparison) -> SIMD2<Float>? {
+        guard case .buffer(let buffer) = planes, comparison != .before, facts.fullColour || comparison != .halfColour,
+              CVPixelBufferLockBaseAddress(buffer, .readOnly) == kCVReturnSuccess else { return nil }
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        let colour = comparison == .halfColour, plane = colour ? 1 : 0
+        guard let base = CVPixelBufferGetBaseAddressOfPlane(buffer, plane) else { return nil }
+        let width = CVPixelBufferGetWidthOfPlane(buffer, plane), height = CVPixelBufferGetHeightOfPlane(buffer, plane)
+        let bytes = CVPixelBufferGetBytesPerRowOfPlane(buffer, plane), deep = facts.bits > 8
+        let columns = 16, rows = 12
+        var score = [Float](repeating: 0, count: columns * rows)
+        for y in stride(from: 0, to: height, by: 3) {
+            let line = base + y * bytes, row = y * rows / height * columns
+            func value(_ i: Int) -> Float { deep ? Float(line.load(fromByteOffset: i * 2, as: UInt16.self)) / 65535 : Float(line.load(fromByteOffset: i, as: UInt8.self)) / 255 }
+            if colour {
+                // What sharing one colour between two pixels would lose. The faintest is only noise.
+                for x in stride(from: 0, to: width - 1, by: 2) {
+                    let lost = max(abs(value(x * 2) - value(x * 2 + 2)), abs(value(x * 2 + 1) - value(x * 2 + 3)))
+                    if lost > 0.012 { score[row + x * columns / width] += lost }
+                }
+            } else {
+                // How far it goes beyond paper white.
+                for x in stride(from: 0, to: width, by: 4) { let v = value(x); if v > 0.6 { score[row + x * columns / width] += v - 0.6 } }
+            }
+        }
+        // Each field with its neighbours, as the view shows more than one. Between equals, the one nearer the middle, where one looks.
+        var best = (score: Float(0), column: 0, row: 0)
+        for r in 0..<rows { for c in 0..<columns {
+            var sum: Float = 0
+            for i in max(0, r - 1)...min(rows - 1, r + 1) { for j in max(0, c - 1)...min(columns - 1, c + 1) { sum += score[i * columns + j] * (i == r && j == c ? 2 : 1) } }
+            let away = (Float(r) + 0.5) / Float(rows) * 2 - 1
+            sum *= max(0.1, 1 - 1.2 * away * away)
+            if sum > best.score { best = (sum, c, r) }
+        } }
+        return best.score > 0.5 ? SIMD2((Float(best.column) + 0.5) / Float(columns), (Float(best.row) + 0.5) / Float(rows)) : nil
+    }
+}
+
 /// Frames that are decoded and waiting, and the one on the screen now. Shared by every view of the game.
 final class PictureQueue: @unchecked Sendable {
     private let lock = NSLock()

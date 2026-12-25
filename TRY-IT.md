@@ -16,7 +16,7 @@ Have ready: the iPhone Duo, the iPad, a controller, the SteamOS PC with a game t
 
 1. **Does it decode fast enough?** Duo: **ⓘ**, then **Check decoding speed**. Wait 20 seconds. *This is the first of the two big questions.* PyroWave can be used at 120 Hz if its three lines show under 8.3 ms. Do it on the iPad too.
 2. **Is the picture right?** **Try the picture**, on the inner screen. The lamps should be clearly brighter than white, and nothing should stutter.
-3. **Can you see the difference?** Choose a dial, for example Colour, and tap **See the difference** until the line says *As if 4:2:0* beside *4:4:4, as sent*. Drag it over the thin coloured wires, and zoom in with two fingers.
+3. **Can you see the difference?** Tap **Colour**, then **See the difference**. It glides to the place where 4:4:4 shows most: *as if 4:2:0* on the left, *as sent* on the right. Drag the line. **Next** does the same for HDR.
 
    ![Comparing](docs/duo-compare.jpg)
 4. **Folding.** Fold halfway: the picture goes to the upper half, the dials to the lower. Close it: it goes on outside. Open it again. It should never start over.
