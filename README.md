@@ -71,7 +71,7 @@ Connect a display and the game moves to it, at its own size, speed and HDR. The 
 ## Choices you may wonder about
 
 - **Frames are shown one steady step late** rather than as soon as possible, because that is what makes motion even. *Motion, Timing* has *Soonest*, if you prefer that.
-- **Bitrate starts at 150 Mbps** for HEVC. Reports from iPads mention stutter above that. The dial goes to 1,200, and the figures tell you when your Wi-Fi has had enough.
+- **Bitrate starts low for what the dial can do:** 100 Mbps outside, 150 inside, 200 on the iPad and a big display. Reports from iPads mention stutter above that. The dial goes to 1,200, and the figures tell you when your Wi-Fi has had enough.
 - **HDR, codec, 4:4:4 and speakers reconnect** for about a second, even with DuoShine, because both ends have to start over for them. The last picture stays up meanwhile.
 - **Encryption of the picture is on.** It can be turned off; what you press on the controller is always encrypted.
 - **No on-screen game buttons,** no playing away from home, no microphone. Not now.
