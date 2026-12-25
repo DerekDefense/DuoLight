@@ -64,9 +64,9 @@ All its screens have nearly the same shape, folded or not, so a game drawn for o
 
 ### The iPad and a big display
 
-<img src="docs/ipad-tune.jpg" width="480" alt="On the iPad">
+<img src="docs/ipad-tune.jpg" width="400" alt="On the iPad"> <img src="docs/ipad-display.jpg" width="400" alt="The iPad while a big display has the game">
 
-Connect a display and the game moves to it, at its own size, speed and HDR. The iPad becomes what the Duo's lower half is, with a chart of where each millisecond goes.
+Connect a display and the game moves to it, at its own size, speed and HDR. The iPad becomes what the Duo's lower half is, with a part of the game large and live, and a chart of where each millisecond goes.
 
 ## Choices you may wonder about
 

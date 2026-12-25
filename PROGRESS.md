@@ -18,6 +18,7 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 | Settings, dials, notes, header reading, frame pacing, report scrubbing, what is tried next when a stream fails, leaving while a PC is silent, sound channels that stay together | `swift test` in `Kit/` |
 | `duoshine screen` with SteamOS's own session files under a real systemd: on, off, a Gamescope that hangs, breaks or keeps ending, Desktop Mode | container and GitHub, `scripts/duoshine/try_session.sh` in DuoShine; Gamescope, Steam and the login screen are stand-ins |
 | The published DuoShine package on the newest Arch Linux with a real Gamescope 3.17.4: pairs, plays, changes size in the middle, puts everything back | GitHub, on every change to DuoShine |
+| Folding over and over: 200 folds in one game (HEVC), 80 each with PyroWave and on DuoShine's own HDR screen, no picture missing | container; 40 more on GitHub on every change to DuoShine |
 | Mouse, click and a PlayStation 5 controller from `duo-probe` arrive in a game inside DuoShine's own Gamescope | GitHub, on every change to DuoShine, with real virtual devices |
 | The app builds for real devices, release configuration | GitHub's Macs |
 | One game on a simulated Duo that is really folded: closed, opened, half folded like a book and like a laptop, opened, closed. It never starts over, and each screen gets its own size and setup | simulator, unfolded with duoctl (`tools/fold_on_mac.sh`), pictures and the app's own words |
@@ -65,7 +66,11 @@ Another agent read both repositories. What it found, and how each fix was checke
 | A controller that comes back had no settings | gets them | compiled |
 | A Keychain that doesn't answer led to a new key, and pairing again | only when there is none | compiled |
 | DuoShine killed while playing left Steam at the phone's size | sizes are kept on Gamescope's display and given back at the next start | container, real Gamescope |
-| Gamescope can end when a capture closes at the wrong moment (found on the way) | paused first, fewer captures, and a lock in our own Gamescope | container, with the moment stretched: 10 of 120 before, 0 of 120 after |
+| DuoShine ended itself after a few folds in a row: one picture of the old size reached the encoder of the new one (found on the way) | leftovers are always cleared, and the encoder checks | 200 folds; the version before died after 2 to 4 |
+| Gamescope can end when a capture closes at the wrong moment: seen twice on GitHub | paused first, fewer captures, and a lock in our own Gamescope | GitHub, DuoShine's `measure.yml` with a Gamescope like SteamOS's: the old DuoShine ended it 35 times in 60 games, today's never in 60 games and 360 folds. Not ruled out |
+| `latest` was replaced before the trials had passed, and a trial passed although Gamescope had died | only what passed is offered | GitHub: two failed trials offered nothing |
+| A PC that refuses to start a game was blamed on the picture | only once it has started the game | `RescueTests` |
+| The last frames of an old stream counted for the new one | each counts for its own | compiled |
 | No mouse on DuoShine's own screen | its Gamescope takes them through the login session | GitHub, `try_gamescope.sh` |
 
 ## Tried and dropped
