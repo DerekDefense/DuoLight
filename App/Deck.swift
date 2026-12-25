@@ -457,10 +457,11 @@ struct Breakdown: View {
     var body: some View {
         let f = player.figures
         let parts: [(String, Double?, Color)] = [("PC", f.pc, .blue), ("Wi-Fi", f.network, .teal), ("Gathering", f.gather, .mint), ("Decoding", f.decode, .yellow), ("Waiting for the screen", f.screen, .pink)]
+        let whole = max(20, parts.reduce(0) { $0 + ($1.1 ?? 0) })     // the parts, not their rounded sum, or the bar runs over
         VStack(alignment: .leading, spacing: 8) {
             GeometryReader { g in
                 HStack(spacing: 2) {
-                    ForEach(parts, id: \.0) { _, ms, colour in RoundedRectangle(cornerRadius: 4).fill(colour.gradient).frame(width: max(2, g.size.width * (ms ?? 0) / max(f.total, 20))) }
+                    ForEach(parts, id: \.0) { _, ms, colour in RoundedRectangle(cornerRadius: 4).fill(colour.gradient).frame(width: max(2, (g.size.width - 8 - 10) * (ms ?? 0) / whole)) }
                 }
             }.frame(height: 14)
             HStack(spacing: 16) {
