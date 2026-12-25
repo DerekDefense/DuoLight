@@ -52,7 +52,10 @@ enum Vault {
     static func identity() -> Identity? {
         var item: CFTypeRef?
         let asked = query.merging([kSecReturnData: true, kSecMatchLimit: kSecMatchLimitOne]) { $1 }
-        if SecItemCopyMatching(asked as CFDictionary, &item) == errSecSuccess, let data = item as? Data, let saved = try? JSONDecoder().decode(Identity.self, from: data) { return saved }
+        let answer = SecItemCopyMatching(asked as CFDictionary, &item)
+        if answer == errSecSuccess, let data = item as? Data, let saved = try? JSONDecoder().decode(Identity.self, from: data) { return saved }
+        // A new key means pairing every PC again, so only when there really is none. (An unsigned app on a simulator has no Keychain.)
+        guard answer == errSecSuccess || answer == errSecItemNotFound || Staging.isOn else { Log.shared.add("Keychain: couldn't read the key (\(answer))"); return nil }
         guard let new = Identity.make(), let data = try? JSONEncoder().encode(new) else { return nil }
         SecItemDelete(query as CFDictionary)
         let status = SecItemAdd(query.merging([kSecValueData: data, kSecAttrAccessible: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly]) { $1 } as CFDictionary, nil)

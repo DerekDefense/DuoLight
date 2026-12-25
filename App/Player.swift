@@ -41,8 +41,9 @@ final class Player {
     @ObservationIgnored private var pending: Task<Void, Never>?
     @ObservationIgnored private var clock: Task<Void, Never>?
     @ObservationIgnored private var demo: SamplePlayer?
-    @ObservationIgnored private var blocked: [Knob: String] = [:]
-    @ObservationIgnored private var tries = 0
+    @ObservationIgnored private var rescue = Rescue()
+    /// A new game waits until its view has said which screen it is on. Only then is it known what to ask the PC for.
+    @ObservationIgnored private var awaitingScreen = false
     @ObservationIgnored private var paused = false
 
     init(pads: Controllers) {
@@ -81,11 +82,12 @@ final class Player {
         stop()
         self.pc = pc; self.game = game; self.info = info
         client = PCClient(pc, identity, securePort: info.securePort)
-        blocked = [:]; tries = 0; paused = false; sample = false
+        rescue = Rescue(); paused = false; sample = false
         phase = .starting("Starting \(game.name)")
         pictures.clear()
         applyLocal()
-        begin()
+        awaitingScreen = true
+        begin(after: 2)     // in case it never says
     }
 
     /// Plays the built-in picture, so everything local can be tuned without a PC.
@@ -105,11 +107,12 @@ final class Player {
 
     func stop() {
         turn += 1
-        pending?.cancel(); clock?.cancel()
+        pending?.cancel(); pending = nil; clock?.cancel(); awaitingScreen = false
+        figures = Figures.Reading()
         demo?.stop(); demo = nil
         pads.playing = false
         pads.feedback.silence()
-        if let stream { engine.async { stream.stop() } }
+        end(stream)
         stream = nil; shine = nil; plan = nil; sample = false; poor = false
         phase = .idle
         UIApplication.shared.isIdleTimerDisabled = false
@@ -131,32 +134,47 @@ final class Player {
     private var isStarting: Bool { if case .starting = phase { true } else { false } }
     func resume() { if paused { paused = false; begin() } }
 
+    /// Breaks it off at once, and tidies up behind it in its turn.
+    private func end(_ stream: GameStream?) {
+        guard let stream else { return }
+        stream.cancel()
+        engine.async { stream.stop() }
+    }
+
+    private func begin(after seconds: Double) {
+        pending?.cancel()
+        pending = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !Task.isCancelled, let self else { return }
+            self.pending = nil
+            self.begin()
+        }
+    }
+
     private func drop(_ words: String) {
         turn += 1
-        clock?.cancel()
+        pending?.cancel(); pending = nil; clock?.cancel()
         pads.playing = false
-        if let stream { engine.async { stream.stop() } }
+        end(stream)
         stream = nil
         phase = .holding(words)
     }
 
     private func makePlan() -> Plan {
-        var setup = setup, notes = blocked
-        if blocked[.codec] != nil { setup[.codec] = .choice("hevc") }
-        if blocked[.fullColour] != nil { setup[.fullColour] = .flag(false) }
-        var plan = Plan(setup, ability: ability, pc: info)
-        notes.merge(plan.notes) { mine, _ in mine }
-        plan.notes = notes
-        return plan
+        rescue.plan(setup, ability: ability, pc: info)
     }
 
     private func begin() {
         guard let client, let game else { return }
         turn += 1
+        awaitingScreen = false
+        clock?.cancel()
+        figures = Figures.Reading()      // an earlier stream's figures say nothing about this one
         let turn = turn, plan = makePlan(), old = stream
         self.plan = plan
         UIApplication.shared.isIdleTimerDisabled = true
         Log.shared.add("Asking for \(plan.codec.name) \(plan.size.text) \(plan.fps) fps \(plan.megabits) Mbps, \(plan.hdr ? "HDR" : "SDR") \(plan.tenBit ? 10 : 8)-bit \(plan.fullColour ? "4:4:4" : "4:2:0"), \(plan.channels) channels")
+        if Staging.isOn { print("ASKING \(plan.codec.name) \(plan.size.text) \(plan.fps) fps \(plan.megabits) Mbps for \(screen.rawValue)") }
         for (knob, note) in plan.notes { Log.shared.add("Gave way on \(knob.rawValue): \(note)") }
 
         let holder = FigureHolder()
@@ -167,17 +185,21 @@ final class Player {
         holder.figures = stream.figures
         self.stream = stream
         pictures.begin(fps: plan.fps, style: setup.choice(.pacing) == "soonest" ? .soonest : .even, figures: stream.figures)
+        old?.cancel()
         engine.async { [weak self] in
             old?.stop()
+            var client = client, reached = false
+            client.stopper = stream.stopper
             do {
                 // Ask again: the PC may have started or ended a game since.
                 let info = try client.info()
                 guard info.paired else { throw PCError.notPaired }
+                reached = true
                 try stream.start(client, info: info, game: game)
                 DispatchQueue.main.async { MainActor.assumeIsolated { if self?.turn == turn { self?.info = info } } }
             } catch {
                 let words = (error as? PCError)?.message ?? (error as? StreamEnd)?.message ?? error.localizedDescription
-                DispatchQueue.main.async { MainActor.assumeIsolated { self?.failed(words, turn, final: (error as? PCError) == .notPaired || (error as? PCError) == .stranger) } }
+                DispatchQueue.main.async { MainActor.assumeIsolated { self?.failed(words, turn, reached: reached, final: (error as? PCError) == .notPaired || (error as? PCError) == .stranger) } }
             }
         }
     }
@@ -193,38 +215,37 @@ final class Player {
             pads.announce()
             if let stream { watch(stream.figures, stream) }
             askShine()
+            changed(after: 0.1)     // the screen may have changed while it started
         case .poorConnection(let is_): poor = is_
         case .hdr(let on):
             if on, let bright = stream?.brightest { var d = drawing.now; d.brightest = bright.peak; d.darkest = bright.darkest; drawing.now = d }
         case .ended(.pcEnded): stop()
-        case .ended(let end): failed(end.message, turn, final: false)
+        case .ended(let end): failed(end.message, turn, reached: true, final: false)
         }
     }
 
-    private func failed(_ words: String, _ turn: Int, final: Bool) {
-        guard turn == self.turn else { return }
+    private func failed(_ words: String, _ turn: Int, reached: Bool, final: Bool) {
+        guard turn == self.turn, let plan, phase != .idle else { return }
         Log.shared.add("Stream failed: \(words)")
         pads.playing = false
-        let sawPicture = figures.arrivingFPS > 0
-        // If the bolder choices never produced a picture, step back to the safe one and say so.
-        if !final, !sawPicture, let plan, phase != .idle {
-            if plan.fullColour, blocked[.fullColour] == nil { blocked[.fullColour] = "4:4:4 was tried and no picture came."; retry("Trying without 4:4:4"); return }
-            if plan.codec == .av1 || plan.codec == .pyrowave, blocked[.codec] == nil { blocked[.codec] = "\(plan.codec.name) was tried and no picture came. Using HEVC."; retry("Trying HEVC"); return }
-        }
-        if !final, tries < 3, sawPicture || tries > 0 { tries += 1; retry("Finding the PC again"); return }
-        if let stream { engine.async { stream.stop() } }
-        stream = nil
         clock?.cancel()
-        phase = .failed(words)
+        let sawPicture = (stream?.figures.read(now: GameStream.now, roundTrip: nil).decodedFrames ?? 0) > 0
+        switch rescue.next(after: plan, sawPicture: sawPicture, reached: reached, final: final) {
+        case .less(let words): retry(words, after: 0)
+        case .again(let words, let seconds): retry(words, after: seconds)
+        case .giveUp:
+            end(stream)
+            stream = nil
+            phase = .failed(words)
+        }
     }
 
-    private func retry(_ words: String) {
+    private func retry(_ words: String, after seconds: Double) {
         phase = pictures.latest == nil ? .starting(words) : .holding(words)
-        pending?.cancel()
-        pending = Task { try? await Task.sleep(for: .seconds(Double(tries))); if !Task.isCancelled { begin() } }
+        begin(after: seconds)
     }
 
-    func tryAgain() { guard client != nil else { return }; tries = 0; phase = .starting("Trying again"); begin() }
+    func tryAgain() { guard client != nil else { return }; rescue = Rescue(); phase = .starting("Trying again"); begin() }
 
     // MARK: The screen
 
@@ -236,6 +257,7 @@ final class Player {
         ability.hertz = hertz; ability.hdr = hdr
         if moved { applyLocal() }
         if Staging.isOn { print("SCREEN \(screen.rawValue) \(pixels.text) at \(hertz) Hz, detail \(Int(setup.number(.megabits)))") }
+        if awaitingScreen { begin(after: 0.2); return }
         changed(after: 0.7)   // a fold passes through many sizes
     }
 
@@ -243,8 +265,7 @@ final class Player {
 
     func set(_ knob: Knob, to value: Setting, everywhere: Bool = false) {
         guard setup[knob] != value || everywhere else { return }
-        blocked[.codec] = knob == .codec ? nil : blocked[.codec]
-        blocked[.fullColour] = knob == .codec || knob == .fullColour ? nil : blocked[.fullColour]
+        rescue.chosen(knob)
         setups.set(knob, to: value, on: screen, game: everywhere ? nil : gameKey)
         applyLocal()
         if case .atOnce = Dials.info(knob).effect { return }
@@ -286,7 +307,7 @@ final class Player {
         if quiet == plan, !hasShine { self.plan = next; return }
         guard hasShine, plan.canBecome(next), let client, phase == .playing else {
             phase = .holding("Changing the picture")
-            tries = 0
+            rescue.settled()
             begin()
             return
         }
@@ -321,13 +342,20 @@ final class Player {
     private func watch(_ source: Figures, _ stream: GameStream?) {
         clock?.cancel()
         clock = Task { [weak self] in
-            var count = 0
+            var count = 0, vigil = Vigil(), good = 0
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(250))
                 guard let self, !Task.isCancelled else { return }
                 let reading = source.read(now: GameStream.now, roundTrip: stream?.roundTrip, repaired: stream?.repaired)
                 if reading != self.figures { self.figures = reading }
-                if reading.arrivingFPS > 0, count > 40 { self.tries = 0 }
+                if stream != nil {
+                    if vigil.isStuck(arrived: reading.arrivedFrames, decoded: reading.decodedFrames, at: Double(GameStream.now) / 1_000_000) {
+                        self.failed("The picture arrives, but this device can't put it together.", self.turn, reached: true, final: false)
+                        return
+                    }
+                    if reading.decodedFrames > good, count > 40 { self.rescue.settled() }
+                    good = reading.decodedFrames
+                }
                 count += 1
                 if count % 12 == 0 { self.askShine() }
             }

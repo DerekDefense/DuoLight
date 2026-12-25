@@ -77,6 +77,7 @@ final class PictureQueue: @unchecked Sendable {
 
     func add(_ picture: Picture) {
         lock.withLock {
+            figures?.decoded()
             picture.time = pacer.ready(stamp: picture.stamp, at: picture.ready)
             waiting.append(picture)
             if waiting.count > 8 { waiting.removeFirst(); figures?.skipped() }

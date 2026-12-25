@@ -99,7 +99,8 @@ public enum StreamEnd: Error, Equatable, Sendable {
 
 /// One running stream. The engine allows one at a time, so starting waits for the last one to finish.
 public final class GameStream: @unchecked Sendable {
-    fileprivate static let gate = NSLock()      // held from start to finish of a stream
+    /// Taken from start to finish of a stream. Not a lock, because the end may come from another thread than the start.
+    fileprivate static let gate = DispatchSemaphore(value: 1)
     fileprivate static var current: GameStream?
 
     public let plan: Plan
@@ -113,6 +114,8 @@ public final class GameStream: @unchecked Sendable {
     private let lock = NSLock()
     private var stopping = false, running = false, finished = false
     fileprivate var failedStep: (Int32, Int32)?
+    /// Ends whatever is being asked of the PC while the stream starts.
+    public let stopper = Stopper()
 
     public static var now: UInt64 { LiGetMicroseconds() }
 
@@ -122,13 +125,14 @@ public final class GameStream: @unchecked Sendable {
 
     /// Launches or resumes `game`, then connects. Blocks for a second or two. `stop()` from elsewhere ends it early.
     public func start(_ client: PCClient, info: PCInfo, game: Game) throws {
-        GameStream.gate.lock()
+        GameStream.gate.wait()
         var held = true
-        defer { if held { GameStream.gate.unlock() } }
+        defer { if held { GameStream.gate.signal() } }
         guard !isStopping else { throw StreamEnd.asked }
 
         var secure = client
         secure.securePort = info.securePort
+        secure.stopper = stopper
         var key = [UInt8](repeating: 0, count: 16), iv = [UInt8](repeating: 0, count: 4)
         guard duo_random(&key, 16), duo_random(&iv, 4) else { throw StreamEnd.failed("Couldn't make a key for the connection.") }
         let audio: Int32 = switch plan.channels { case 8: 0x63F << 16 | 8 << 8 | 0xCA; case 6: 0x3F << 16 | 6 << 8 | 0xCA; default: 0x3 << 16 | 2 << 8 | 0xCA }
@@ -204,19 +208,24 @@ public final class GameStream: @unchecked Sendable {
 
     var isStopping: Bool { lock.withLock { stopping } }
 
+    /// Breaks off a stream that is still starting, from any thread and at once. `stop()` must follow, for one that already runs.
+    public func cancel() {
+        let starting = lock.withLock { stopping = true; return !running && !finished }
+        stopper.stop()
+        if starting, GameStream.current === self { LiInterruptConnection() }
+    }
+
     /// Ends the stream. The game keeps running on the PC. Blocks until the engine has let go.
     public func stop() {
-        let (wasRunning, done) = lock.withLock { () -> (Bool, Bool) in
-            stopping = true
+        cancel()
+        let wasRunning = lock.withLock { () -> Bool in
             defer { if running { running = false; finished = true } }
-            return (running, finished)
+            return running
         }
         if wasRunning {
             LiStopConnection()
             GameStream.current = nil
-            GameStream.gate.unlock()
-        } else if !done, GameStream.current === self {
-            LiInterruptConnection()
+            GameStream.gate.signal()
         }
     }
 
@@ -250,7 +259,11 @@ public final class GameStream: @unchecked Sendable {
     private static let listener: CONNECTION_LISTENER_CALLBACKS = {
         var c = CONNECTION_LISTENER_CALLBACKS()
         LiInitializeConnectionCallbacks(&c)
-        c.stageStarting = { stage in GameStream.current?.events(.step(String(cString: LiGetStageName(stage)))) }
+        c.stageStarting = { stage in
+            guard let stream = GameStream.current else { return }
+            // Broken off just before the engine began, which then doesn't know it yet.
+            if stream.isStopping { LiInterruptConnection() } else { stream.events(.step(String(cString: LiGetStageName(stage)))) }
+        }
         c.stageFailed = { stage, code in GameStream.current?.failedStep = (stage, code) }
         c.connectionTerminated = { code in
             guard let stream = GameStream.current, !stream.isStopping else { return }

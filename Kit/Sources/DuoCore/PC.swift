@@ -93,6 +93,8 @@ public struct PCClient: Sendable {
     public var pc: PC
     public var identity: Identity
     public var securePort: UInt16
+    /// Breaks off whatever is being asked, for requests that have none of their own.
+    public var stopper: Stopper?
 
     public init(_ pc: PC, _ identity: Identity, securePort: UInt16? = nil) {
         self.pc = pc
@@ -105,7 +107,7 @@ public struct PCClient: Sendable {
     func send(_ path: String, _ query: [(String, String)] = [], pinned: String? = nil, post: Data? = nil,
               timeout: UInt32 = 5000, stopper: Stopper? = nil) throws(PCError) -> Answer {
         let target = query.isEmpty ? path : path + "?" + query.map { "\($0.0)=\(Self.escape($0.1))" }.joined(separator: "&")
-        return try request(target, pinned: pinned, post: post, timeout: timeout, stopper: stopper)
+        return try request(target, pinned: pinned, post: post, timeout: timeout, stopper: stopper ?? self.stopper)
     }
 
     func request(_ target: String, pinned: String?, post: Data? = nil, timeout: UInt32, stopper: Stopper? = nil) throws(PCError) -> Answer {

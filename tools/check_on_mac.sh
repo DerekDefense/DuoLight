@@ -53,7 +53,7 @@ for stage in "$@"; do
 	[[ $stage == checks ]] && sleep 45 || sleep 12
 	say "opened $stage"
 	n=1; for s in $screens; do picture "$id" "$s" "$short-$stage-$n"; n=$((n + 1)); done
-	grep -E 'CHECK|Fatal|error' app.log app.err | cut -c1-300 | head -20
+	grep -E 'CHECK|SCREEN|ASKING|Fatal|error' app.log app.err | cut -c1-300 | head -20
 done
 crash=$(ls -t ~/Library/Logs/DiagnosticReports/DuoLight* 2>/dev/null | head -1)
 [[ -z $crash ]] || { say "it crashed"; head -c 6000 "$crash"; }

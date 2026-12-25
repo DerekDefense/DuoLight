@@ -1,5 +1,6 @@
 import AVFoundation
 import DuoCore
+import os
 import PyroWave
 import VideoToolbox
 
@@ -208,22 +209,35 @@ final class PyroDecoder: @unchecked Sendable {
     }
 
     func decode(_ frame: EncodedFrame, done: @escaping @Sendable (PlaneSet, PictureFacts) -> Void) -> Bool {
-        guard let new = PictureFacts(pyrowave: UnsafeRawBufferPointer(start: frame.data, count: frame.length), like: facts) else { return true }
-        if new.width != facts.width || new.height != facts.height { guard make(Size(new.width, new.height)) else { return true } }
+        guard let new = PictureFacts(pyrowave: UnsafeRawBufferPointer(start: frame.data, count: frame.length), like: facts) else { return fault("a frame without its size") }
+        if new.width != facts.width || new.height != facts.height { guard make(Size(new.width, new.height)) else { return fault("no decoder for \(new.width)x\(new.height)") } }
         facts = new
         return decode(frame.data + PictureFacts.pyrowaveHeader, frame.length - PictureFacts.pyrowaveHeader, facts, done: done)
     }
 
     func decode(_ data: UnsafeRawPointer, _ length: Int, _ facts: PictureFacts, done: @escaping @Sendable (PlaneSet, PictureFacts) -> Void) -> Bool {
-        guard let decoder, pyrowave_decoder_push_packet(decoder, data, length) == PYROWAVE_SUCCESS, let planes = takePlanes(),
-              let buffer = commands.makeCommandBuffer() else { return true }
+        guard let decoder else { return fault("no decoder") }
+        let taken = pyrowave_decoder_push_packet(decoder, data, length)
+        guard taken == PYROWAVE_SUCCESS else { return fault("a frame wasn't understood (\(taken))") }
+        guard let planes = takePlanes(), let buffer = commands.makeCommandBuffer() else { return fault("no room for a picture") }
         var out = pyrowave_gpu_buffers()
         out.planes = (Unmanaged.passUnretained(planes.textures[0]).toOpaque(), Unmanaged.passUnretained(planes.textures[1]).toOpaque(), Unmanaged.passUnretained(planes.textures[2]).toOpaque())
-        guard pyrowave_decoder_decode_gpu_buffer(decoder, Unmanaged.passUnretained(buffer).toOpaque(), &out) == PYROWAVE_SUCCESS else { return true }
-        buffer.addCompletedHandler { buffer in if buffer.status == .completed { done(planes, facts) } }
+        let begun = pyrowave_decoder_decode_gpu_buffer(decoder, Unmanaged.passUnretained(buffer).toOpaque(), &out)
+        guard begun == PYROWAVE_SUCCESS else { return fault("a frame couldn't be decoded (\(begun))") }
+        buffer.addCompletedHandler { [weak self] buffer in
+            if buffer.status == .completed { done(planes, facts) } else { _ = self?.fault("the graphics chip gave up: \(buffer.error?.localizedDescription ?? "?")") }
+        }
         buffer.commit()
         return true
     }
+
+    /// Every frame stands alone, so there is no use in asking for a key frame. But it is written down, and `Vigil` notices.
+    private func fault(_ words: String) -> Bool {
+        let count = faults.withLock { $0 += 1; return $0 }
+        if count == 1 || count % 300 == 0 { Log.shared.add("PyroWave: \(words)" + (count > 1 ? ", the \(count)th fault" : "")) }
+        return true
+    }
+    private let faults = OSAllocatedUnfairLock(initialState: 0)
 
     private func takePlanes() -> PlaneSet? {
         let wanted = facts

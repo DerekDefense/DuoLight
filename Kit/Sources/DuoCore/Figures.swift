@@ -19,6 +19,8 @@ public final class Figures: @unchecked Sendable {
         public var unevenness = 0.0
         /// Added up from the parts above. Leaves out the controller's own radio and the screen's own response.
         public var total: Double { (pc ?? 0) + (network ?? 0) + gather + decode + screen }
+        /// Since the stream began.
+        public var arrivedFrames = 0, decodedFrames = 0
         public init() {}
     }
 
@@ -54,6 +56,7 @@ public final class Figures: @unchecked Sendable {
             if let facts { reading.picture = facts }
             if lastNumber > 0, frame.number > lastNumber + 1 { reading.lostFrames += frame.number - lastNumber - 1 }
             lastNumber = frame.number
+            reading.arrivedFrames += 1
             arrived.append(Moment(at: frame.lastPacket, bytes: frame.wireBytes, gather: Double(frame.lastPacket &- frame.firstPacket) / 1000, pc: frame.pcMilliseconds))
             arrived.removeAll { $0.at + window < frame.lastPacket }
         }
@@ -74,6 +77,9 @@ public final class Figures: @unchecked Sendable {
             shown.removeAll { $0.at + window < at }
         }
     }
+
+    /// A frame was put together and is ready to be shown.
+    public func decoded() { lock.withLock { reading.decodedFrames += 1 } }
 
     public func skipped() { lock.withLock { reading.skippedFrames += 1 } }
 

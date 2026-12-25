@@ -32,7 +32,9 @@ final class Model {
     var bigDisplay = false
     var lastGame: [String: Int] { didSet { Saved.write(lastGame, "last") } }
 
-    @ObservationIgnored private lazy var identity: Identity? = Vault.identity()
+    @ObservationIgnored private var known: Identity?
+    /// Asked for again as long as the Keychain doesn't hand it over.
+    private var identity: Identity? { if known == nil { known = Vault.identity() }; return known }
     @ObservationIgnored private var finder: Finder?
     @ObservationIgnored private var rounds: Task<Void, Never>?
     @ObservationIgnored private var stopper: Stopper?
@@ -72,7 +74,7 @@ final class Model {
     private func met(_ address: String, _ port: UInt16) { Task { _ = await add(address: address, port: port) } }
 
     func add(address: String, port: UInt16 = 47989) async -> String? {
-        guard let client = client(PC(id: "", name: "", address: address, port: port)) else { return "This device couldn't make its key. Restart it and try again." }
+        guard let client = client(PC(id: "", name: "", address: address, port: port)) else { return noKey }
         switch await off({ try client.info() }) {
         case .failure(let error): return words(error)
         case .success(let info):
@@ -88,8 +90,10 @@ final class Model {
         }
     }
 
+    private let noKey = "This device didn't hand over its key. Restart it and try again."
+
     func check(_ pc: PC) {
-        guard let client = client(pc) else { return }
+        guard let client = client(pc) else { answers[pc.id] = .silent(noKey); return }
         if answers[pc.id] == nil { answers[pc.id] = .asking }
         Task {
             switch await off({ try client.info() }) {
@@ -173,7 +177,7 @@ final class Model {
     }
 }
 
-/// `-stage home|pair|play|tune|compare|table|about|checks` shows a screen without a PC, for taking pictures on a simulator.
+/// `-stage home|pair|play|tune|compare|table|about|checks` (or `first`: a PC that never answers) shows a screen without a PC, for taking pictures on a simulator.
 enum Staging {
     static let name: String? = UserDefaults.standard.string(forKey: "stage")
     static var isOn: Bool { name != nil }
@@ -185,5 +189,6 @@ enum Staging {
         let games = ["Gaming Mode", "Night Harbour", "Paper Kingdoms", "Orbit Nine", "Desktop"].enumerated().map { Game(id: $0.offset + 1, name: $0.element) }
         model.stage(pc, games, info, pairing: name == "pair" ? .waiting(pc, pin: "4821") : .none)
         if ["play", "tune", "compare", "table", "tabletune"].contains(name) { DispatchQueue.main.async { model.player.playSample() } }
+        if name == "first" { DispatchQueue.main.async { model.play(games[0], on: pc) } }
     }
 }
