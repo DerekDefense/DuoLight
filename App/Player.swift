@@ -59,6 +59,16 @@ final class Player {
     var pcName: String { pc?.name ?? "" }
     var hasShine: Bool { info.duoShine != nil }
 
+    /// Where the lens looks. Each game has its map, or whatever it is, in a place of its own, so each remembers it.
+    var lens: SIMD4<Float> {
+        get {
+            if let key = gameKey, let a = lenses[key], a.count == 4 { return SIMD4(a[0], a[1], a[2], a[3]) }
+            return sample ? [0, 0.065, 0.29, 0.25] : [0.62, 0.05, 0.33, 0.33]
+        }
+        set { if let key = gameKey { lenses[key] = [newValue.x, newValue.y, newValue.z, newValue.w]; Saved.write(lenses, "lenses") } }
+    }
+    @ObservationIgnored private lazy var lenses: [String: [Float]] = Saved.read("lenses") ?? [:]
+
     /// Why something isn't as asked: known before the stream began, or seen in what really arrives.
     func why(_ knob: Knob) -> String? {
         if let note = plan?.notes[knob] { return note }

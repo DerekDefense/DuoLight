@@ -49,7 +49,7 @@ start compare; picture inner-compare 6
 
 echo "--- one game, folded and unfolded"
 say "closing: $(duo close --duration 1)"; start tune
-for step in "closed:close" "open:open" "half-book:hinge 110" "half-laptop:rotate portrait" "open-again:open" "closed-again:close"; do
+for step in "closed:close" "open:open" "half-book:hinge 110" "half-laptop:rotate portrait" "open-again:open" "half-again:hinge 110" "laptop-again:rotate portrait" "closed-again:close"; do
 	name=${step%%:*}
 	# shellcheck disable=SC2086
 	say "$name: $(duo ${step#*:} || echo ' THIS STEP FAILED')"

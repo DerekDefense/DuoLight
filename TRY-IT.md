@@ -19,7 +19,7 @@ Have ready: the iPhone Duo, the iPad, a controller, the SteamOS PC with a game t
 3. **Can you see the difference?** Tap **Colour**, then **See the difference**. It glides to the place where 4:4:4 shows most, here the thin lines and small print of the game's map: *as if 4:2:0* on the left, *as sent* on the right. Drag the line. **Next** does the same for HDR.
 
    ![Comparing](docs/duo-compare.jpg)
-4. **Folding.** Fold halfway: the picture goes to the upper half, the dials to the lower. Close it: it goes on outside. Open it again. It should never start over.
+4. **Folding.** With the rotation lock off, fold it halfway and stand it up like a laptop: the picture goes to the upper half, the dials to the lower. **Lens** beside them shows a part of the picture large. Close it: it goes on outside. Open it again. It should never start over.
 
    ![Half folded](docs/duo-table.jpg)
 

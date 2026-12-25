@@ -20,7 +20,7 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 | The published DuoShine package on the newest Arch Linux with a real Gamescope 3.17.4: pairs, plays, changes size in the middle, puts everything back | GitHub, on every change to DuoShine |
 | Mouse, click and a PlayStation 5 controller from `duo-probe` arrive in a game inside DuoShine's own Gamescope | GitHub, on every change to DuoShine, with real virtual devices |
 | The app builds for real devices, release configuration | GitHub's Macs |
-| One game on a simulated Duo that is really folded: closed, opened, half folded, opened, closed. It never starts over, and each screen gets its own size and setup | simulator, unfolded with duoctl (`tools/fold_on_mac.sh`), pictures and the app's own words |
+| One game on a simulated Duo that is really folded: closed, opened, half folded like a book and like a laptop, opened, closed. It never starts over, and each screen gets its own size and setup | simulator, unfolded with duoctl (`tools/fold_on_mac.sh`), pictures and the app's own words |
 | The app on the iPad Pro simulator: home, the sample scene (HEVC 4:4:4 10-bit HDR), the dials, the split line, the speed check | simulator, looked at in pictures |
 
 ## Nobody yet
@@ -69,4 +69,5 @@ Another agent read both repositories. What it found, and how each fix was checke
 
 - Frame pacing by always showing the newest frame: uneven in 48% of steps in a simulation. What is there now holds a steady lag and was even in all of them.
 - Buffers of the engine's size at every bitrate: 29 ms at 800 Mbps. Now 60 ms at any.
+- SwiftUI's own window: once a game had asked it for landscape, it never turned upright again, so the laptop's position was out of reach. The window and its controller are now made by hand (`DuoLightApp.swift`).
 - `decoder-test/`: its clips and its clip maker live on in the app's speed checks.

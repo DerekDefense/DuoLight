@@ -60,7 +60,7 @@ The line at the top is read from the video itself and from what the screen reall
 
 All its screens have nearly the same shape, folded or not, so a game drawn for one fits them all. Fold or unfold in the middle of a game: it moves along, and with DuoShine it is redrawn at that screen's size.
 
-**Half folded,** the upper half is the game and the lower half is yours: the dials, a touchpad for the PC's pointer, or the **lens**, which shows a part of the game large and live, such as the map, your health or small text.
+**Half folded,** the upper half is the game and the lower half is yours: the dials, a touchpad for the PC's pointer, or the **lens**, which shows a part of the game large and live, such as the map, your health or small text. It remembers its place in each game.
 
 ### The iPad and a big display
 

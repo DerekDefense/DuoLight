@@ -472,7 +472,7 @@ struct Breakdown: View {
 /// A part of the game, large and live: a map, a health bar, small text. Drag to move, pinch to size.
 struct LensPad: View {
     @Environment(Player.self) private var player
-    @State private var area = SIMD4<Float>(0.62, 0.05, 0.33, 0.33)
+    @State private var area = SIMD4<Float>(0, 0, 0.33, 0.33)
     @State private var from: SIMD4<Float>?
 
     var body: some View {
@@ -487,17 +487,18 @@ struct LensPad: View {
                     area.x = (start.x - Float(drag.translation.width / space.size.width) * start.z).clamped(to: 0...1 - start.z)
                     area.y = (start.y - Float(drag.translation.height / space.size.height) * start.w).clamped(to: 0...1 - start.w)
                     show(space.size)
-                }.onEnded { _ in from = nil })
+                }.onEnded { _ in done() })
                 .simultaneousGesture(MagnifyGesture().onChanged { pinch in
                     let start = from ?? area
                     from = start
                     area.z = (start.z / Float(pinch.magnification)).clamped(to: 0.08...1)
                     show(space.size)
-                }.onEnded { _ in from = nil })
-                .onAppear { show(space.size) }
+                }.onEnded { _ in done() })
+                .onAppear { area = player.lens; show(space.size) }
                 .onChange(of: space.size) { show(space.size) }
         }
     }
+    private func done() { from = nil; player.lens = area }
     /// Keeps the lens the shape of its window, so nothing is stretched.
     private func show(_ window: CGSize) {
         let picture = player.pictures.latest?.facts, shape = Float((picture?.width).map(Double.init) ?? 1.42) / Float((picture?.height).map(Double.init) ?? 1)
