@@ -1,28 +1,29 @@
 #!/bin/bash
 # Runs on a GitHub Mac: records every connection of the whole machine while DuoLight is used in a simulator (Walk/Walk.swift),
-# then says who talked to whom (read_traffic.py).   traffic_on_mac.sh "DEVICE" [DUOSHINE.dmg]
-# The test PC is on the same Mac: DuoShine built for it, or without that Sunshine's own Mac version. Three witnesses that don't depend on each other: the packets, with
+# then says who talked to whom (read_traffic.py).   traffic_on_mac.sh "DEVICE"
+# The test PC is Sunshine's own Mac version on the same Mac. DuoShine's side is recorded on Linux, in its own repository. Three witnesses that don't depend on each other: the packets, with
 # the process each belongs to (tcpdump); the app's open sockets, looked at all the time (lsof); and the Mac's name service,
 # through which every program there looks up names.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 say() { echo "[${SECONDS}s] $*"; }
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-device=$1 dmg=${2:-}; [[ -f $dmg ]] || dmg=
+device=$1
 w=/tmp/duolight-walk t=$PWD/traffic; rm -rf $w; mkdir -p $w "$t"
 [[ $device != *Duo* ]] || touch $w/folds
 part() { printf '%s\t%s\n' "$(perl -MTime::HiRes=time -e 'printf "%.3f", time')" "$1" >>$w/parts; say "PART $1"; }
 
 # --- the test PC
-# Its tray icon stays off: Sunshine ended when it wanted to announce a pairing there. Its display must not fall asleep: Sunshine on a Mac waits for the first picture without end.
+# Its tray icon stays off: Sunshine ended when it wanted to announce a pairing there. It sends no sound: the Mac would ask for
+# permission to record it, and Sunshine hangs until somebody answers. Little picture, so that the Mac has time to record. Its display must not fall asleep: Sunshine on a Mac waits for the first picture without end.
 sudo pmset -a displaysleep 0 sleep 0 2>/dev/null; defaults -currentHost write com.apple.screensaver idleTime 0; caffeinate -disu -t 7200 & awake=$!
 sunshine=v2026.516.143833 sum=ab31ad716117b913c6aab104268e820595c0baf89b319fd3b75d34c9ae8ddd1e
-if [[ -n $dmg ]]; then cp "$dmg" pc.dmg; else curl -fsSL -o pc.dmg "https://github.com/LizardByte/Sunshine/releases/download/$sunshine/Sunshine-macOS-arm64.dmg" && echo "$sum  pc.dmg" | shasum -a 256 -c || exit 1; fi
+curl -fsSL -o pc.dmg "https://github.com/LizardByte/Sunshine/releases/download/$sunshine/Sunshine-macOS-arm64.dmg" && echo "$sum  pc.dmg" | shasum -a 256 -c || exit 1
 # The image shows its licence, the GPL, and wants to hear yes.
 yes 2>/dev/null | PAGER=cat hdiutil attach -nobrowse -readonly -mountpoint /tmp/pc-image pc.dmg >/dev/null 2>&1; [[ -d /tmp/pc-image/Sunshine.app ]] || { echo "The PC's image doesn't open"; exit 1; }
 cp -R /tmp/pc-image/Sunshine.app /tmp/Sunshine.app && hdiutil detach /tmp/pc-image >/dev/null
-xattr -cr /tmp/Sunshine.app; [[ -z $dmg ]] || codesign --force --deep -s - /tmp/Sunshine.app; mkdir -p /tmp/pc
-printf '%s\n' 'sunshine_name = Test PC' 'encoder = software' 'upnp = disabled' 'system_tray = disabled' 'origin_web_ui_allowed = pc' 'min_log_level = 1' 'file_state = /tmp/pc/state.json' 'credentials_file = /tmp/pc/state.json' 'log_path = /tmp/pc/sunshine.log' >/tmp/pc/sunshine.conf
+xattr -cr /tmp/Sunshine.app; mkdir -p /tmp/pc
+printf '%s\n' 'sunshine_name = Test PC' 'encoder = software' 'upnp = disabled' 'system_tray = disabled' 'stream_audio = disabled' 'sw_preset = ultrafast' 'max_bitrate = 8000' 'origin_web_ui_allowed = pc' 'min_log_level = 1' 'file_state = /tmp/pc/state.json' 'credentials_file = /tmp/pc/state.json' 'log_path = /tmp/pc/sunshine.log' >/tmp/pc/sunshine.conf
 pc=$(ls /tmp/Sunshine.app/Contents/MacOS/* | head -1)
 "$pc" /tmp/pc/sunshine.conf --creds trial trial >/tmp/pc/creds.log 2>&1
 # Something that moves on its screen
@@ -68,7 +69,9 @@ duo() { limit 90 python3 "$RUNNER_TEMP/duoctl/skills/duoctl/scripts/duoctl" "$@"
 # --- the witnesses
 sudo log config --mode "level:debug" --subsystem com.apple.mDNSResponder 2>/dev/null
 sudo sysctl -w debug.bpf_maxbufsize=268435456 >/dev/null # or the recorder misses packets when the Mac is busy
-sudo nice -n -20 tcpdump -i pktap,all -nn -s 512 -B 262144 -w "$t/packets.pcapng" >"$t/tcpdump.log" 2>&1 & sleep 3
+sudo nice -n -20 tcpdump -i pktap,all -nn -s 512 -B 262144 -w "$t/packets.pcapng" >>"$t/tcpdump.log" 2>&1 & sleep 3
+# Every few seconds it says how many packets it has missed so far.
+( while sleep 4; do echo "@ $(date +%s)" >>"$t/tcpdump.log"; sudo pkill -INFO -x tcpdump; done ) & witness3=$!
 ( while :; do ps -axo pid=,comm= | grep -vE '[ /](ps|sleep|lsof|pgrep|grep|awk|tr)$'; sleep 2; done | awk '!seen[$0]++ {print; fflush()}' >"$t/processes" ) & witness1=$!
 ( while :; do p=$(pgrep -x DuoLight | tr '\n' ',') ; [[ -z $p ]] || lsof -nP -i -a -p "${p%,}" 2>/dev/null | awk 'NR > 1 {print $8, $9, $10}'; sleep 0.5; done | awk '!seen[$0]++ {print; fflush()}' >"$t/sockets" ) & witness2=$!
 ipconfig getifaddr en0 >$w/address
@@ -113,10 +116,10 @@ part "a web page in Safari"; xcrun simctl openurl "$id" https://example.com/; sl
 part "end"
 sudo killall -INFO mDNSResponder; sleep 3
 sudo pkill -INT tcpdump; sleep 4
-kill $witness1 $witness2 $host $moving $awake 2>/dev/null
+kill $witness1 $witness2 $witness3 $host $moving $awake 2>/dev/null
 sudo log show --start "$begun" --info --debug --style compact --predicate 'process == "mDNSResponder"' 2>/dev/null >"$t/names-raw"
 grep -E 'START|client pid|\]\(' "$t/names-raw" >"$t/names"
-cat "$t/tcpdump.log"; cp $w/parts "$t/parts"; cp $w/missed "$t/missed" 2>/dev/null
+tail -4 "$t/tcpdump.log"; cp $w/parts "$t/parts"; cp $w/missed "$t/missed" 2>/dev/null
 sudo tcpdump -nn -tt -k NPDI -r "$t/packets.pcapng" 2>/dev/null >"$t/packets"
 say "$(wc -l <"$t/packets") packets, $(wc -l <"$t/names") lines about names"
 echo "--- what the raw recordings look like"

@@ -175,11 +175,21 @@ if not any(key[2] in (47998, 48000) for key in flows):
 missed = [line for line in lines("missed") if line != "nothing"]
 if walked != "0" or missed or not lines("missed"):
     problems.append("The walk didn't get everywhere: " + ("; ".join(missed) or f"it ended with {walked}"))
-dropped = re.search(r"(\d+) packets dropped by kernel", "\n".join(lines("tcpdump.log")))
-if not dropped:
+# How many packets the recorder missed, and when: it was asked every few seconds.
+missed_in, last, at = collections.Counter(), 0, None
+for line in lines("tcpdump.log"):
+    if line.startswith("@ "):
+        at = float(line[2:])
+    elif m := re.match(r"(\d+) packets dropped by kernel", line):
+        if int(m[1]) > last:
+            missed_in[part(at) if at else "before"] += int(m[1]) - last
+        last = int(m[1])
+app_parts = [name for _, name in parts[1:] if name not in ("a web page in Safari", "end")]
+missed_with_app = sum(n for name, n in missed_in.items() if name in app_parts)
+if at is None:
     problems.append("The recorder didn't say whether it missed packets.")
-elif int(dropped[1]):
-    problems.append(f"The recorder missed {dropped[1]} packets.")
+elif missed_with_app:
+    problems.append(f"The recorder missed {missed_with_app:,} packets while the app was open.")
 
 # --- say it
 USES = {47989: "asks what the PC is, and pairs", 47984: "the same after pairing, encrypted: games, start, stop", 48010: "agrees on picture and sound", 47998: "picture", 48000: "sound", 47999: "controller and control",
@@ -187,7 +197,7 @@ USES = {47989: "asks what the PC is, and pairs", 47984: "the same after pairing,
 minutes = (parts[-1][0] - parts[0][0]) / 60 if parts else 0
 out = [f"## DuoLight on the simulated {device}: whom did it talk to?", "",
        "**Only the test PC and the search on the local network.**" if not problems else "**This recording doesn't pass:**\n\n" + "\n".join(f"- {p}" for p in problems), "",
-       f"Everything the whole Mac sent and received was recorded for {minutes:.0f} minutes, {len(packets):,} packets, each with the program it belongs to. The test PC ran {'DuoShine' if '<DuoShine>' in ' '.join(lines('pc')) else 'ordinary Sunshine'}. DuoLight's own:", "",
+       f"Everything the whole Mac sent and received was recorded for {minutes:.0f} minutes, {len(packets):,} packets, each with the program it belongs to. The test PC ran ordinary Sunshine. DuoLight's own:", "",
        "| With whom | For what | Port | Sent | Received | When |", "| --- | --- | --- | --- | --- | --- |"]
 for (where, proto, port, via), f in sorted(flows.items(), key=lambda x: (x[0][0], x[0][2])):
     use = USES.get(port, "?") if where.startswith("the ") else "?"
@@ -213,7 +223,7 @@ def few(counter: collections.Counter, n: int) -> str:
 for who, o in sorted(others.items()):
     out.append(f"| {who} | {few(o['programs'], 8)} | {few(o['places'], 6)} | {amount(o['out'])} | {amount(o['back'])} |")
 out += ["", f"The recorder works: the page opened in the simulator's Safari, example.com, is in it ({len(proof)} packets sent by {few(collections.Counter(p.name for p in proof), 3)} to port 443 of {few(collections.Counter(p.target for p in proof), 3)})." if proof else "",
-        f"Packets the recorder missed: {dropped[1] if dropped else '?'}. Packets without an owner written on them: {borrowed + no_owner}, of which {borrowed} belong to a connection whose owner is known."]
+        f"Packets the recorder missed while the app was open: {missed_with_app:,}{'' if last == missed_with_app else f'; at other times: {last - missed_with_app:,}'}. Packets without an owner written on them: {borrowed + no_owner}, of which {borrowed} belong to a connection whose owner is known."]
 text = "\n".join(out)
 print(text)
 (folder / "summary.md").write_text(text + "\n")

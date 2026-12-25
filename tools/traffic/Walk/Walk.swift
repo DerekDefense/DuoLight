@@ -49,13 +49,17 @@ final class Walk: XCTestCase {
     }
 
     private func turn(_ dial: String, by distance: CGFloat) {
+        // Turning one that is already chosen can open its finer settings instead
+        let back = app.buttons["Back to all dials"].firstMatch
+        if back.exists { back.tap(); rest(2) }
         let all = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", dial)).allElementsBoundByIndex
         guard let face = all.filter({ $0.exists }).max(by: { $0.frame.height < $1.frame.height }), face.frame.height > 50 else { miss("no dial \(dial)"); return }
         let before = face.value as? String ?? "?"
         let middle = face.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
         middle.press(forDuration: 0.1, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: distance)))
-        rest(8)
+        rest(14)   // with ordinary Sunshine most changes start the picture anew
         print("DIAL \(dial): \(before), then \(face.exists ? face.value as? String ?? "?" : "out of sight")")
+        if app.staticTexts["The game is out of reach"].exists { miss("the game was lost after turning \(dial)") }
     }
 
     func testWalk() {
@@ -89,12 +93,12 @@ final class Walk: XCTestCase {
         let digits = app.staticTexts.allElementsBoundByIndex.filter { $0.label.count == 1 && $0.label.first!.isNumber }.sorted { $0.frame.minX < $1.frame.minX }.map(\.label).joined()
         if digits.count == 4 { ask("pin \(digits)") } else { miss("the PIN reads \(digits)") }
         let desktop = app.buttons["Desktop"].firstMatch
-        if !desktop.waitForExistence(timeout: 30) { miss("no games after pairing") } else if desktop.isHittable { desktop.tap() }
+        if !desktop.waitForExistence(timeout: 30) { miss("no games after pairing") }
         rest(2)
         ask("picture paired")
 
         part("a game")
-        press("Play", wait: 5)
+        press("Play")
         rest(25)
         ask("picture game")
         overGame("Tune")
