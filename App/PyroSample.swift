@@ -26,7 +26,8 @@ enum PyroSample {
             planes.append(data)
         }
         var out = [UInt8](repeating: 0, count: bytes + 65536), packet = pyrowave_packet(), count = 0
-        let ok = planes[0].withUnsafeMutableBytes { y in planes[1].withUnsafeMutableBytes { cb in planes[2].withUnsafeMutableBytes { cr -> Bool in
+        var luma = planes[0], blue = planes[1], red = planes[2]
+        let ok = luma.withUnsafeMutableBytes { y in blue.withUnsafeMutableBytes { cb in red.withUnsafeMutableBytes { cr -> Bool in
             var input = pyrowave_cpu_buffer()
             input.data = (y.baseAddress, cb.baseAddress, cr.baseAddress)
             input.row_stride_in_bytes = (size.width, size.width / half, size.width / half)

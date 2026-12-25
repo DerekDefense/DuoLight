@@ -13,19 +13,10 @@ permissions:
   contents: read
 
 jobs:
-  compile:
-    runs-on: xcode-27
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - run: tools/check_on_mac.sh compile
-
+  # Building and photographing on one Mac, because waiting for a second one takes longer than building twice.
   look:
-    needs: compile
     runs-on: xcode-27
-    timeout-minutes: 45
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -38,4 +29,6 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      - if: matrix.device == 'iPhone Duo'
+        run: tools/check_on_mac.sh compile
       - run: tools/check_on_mac.sh look "${{ matrix.device }}" ${{ matrix.stages }}

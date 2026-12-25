@@ -14,8 +14,8 @@ struct AboutView: View {
             List {
                 Section("This device") {
                     let device = model.player.device
-                    LabeledContent("Screen", value: "\(Self.panel.text), \(UIScreen.main.maximumFramesPerSecond) Hz")
-                    LabeledContent("HDR", value: UIScreen.main.potentialEDRHeadroom > 1.1 ? "Up to \(String(format: "%.0f", UIScreen.main.potentialEDRHeadroom))× ordinary white" : "No")
+                    LabeledContent("Screen", value: "\(Self.panel.text), \(Self.screen.maximumFramesPerSecond) Hz")
+                    LabeledContent("HDR", value: Self.screen.potentialEDRHeadroom > 1.1 ? "Up to \(String(format: "%.0f", Self.screen.potentialEDRHeadroom))× ordinary white" : "No")
                     LabeledContent("AV1", value: device.av1 ? "Yes" : "No")
                     LabeledContent("HEVC 4:4:4", value: device.hevcFullColour ? "Yes" : "No")
                     LabeledContent("PyroWave", value: device.pyrowave ? "Yes" : "No")
@@ -52,7 +52,9 @@ struct AboutView: View {
         .onAppear { if Staging.name == "checks" { check() } }
     }
 
-    static var panel: Size { let b = UIScreen.main.nativeBounds; return Size(Int(max(b.width, b.height)), Int(min(b.width, b.height))) }
+    /// The screen the app is on now, which on a Duo is one of two.
+    static var screen: UIScreen { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first ?? UIScreen() }
+    static var panel: Size { let b = screen.nativeBounds; return Size(Int(max(b.width, b.height)), Int(min(b.width, b.height))) }
 
     private func check() {
         results = []; doing = "HEVC"

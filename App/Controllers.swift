@@ -1,6 +1,6 @@
 import CoreHaptics
 import DuoCore
-import GameController
+@preconcurrency import GameController
 import Observation
 import QuartzCore
 
