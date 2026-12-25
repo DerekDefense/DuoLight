@@ -35,17 +35,19 @@ With the Sunshine you have, before installing anything.
 
 ## C. With DuoShine on SteamOS (6 minutes)
 
-8. **Install.** Stop your present Sunshine. In Desktop Mode, in Konsole:
+8. **Install.** Turn your present Sunshine off ([how](https://github.com/DerekDefense/DuoShine#steamos); it can stay installed). In Desktop Mode, in Konsole:
    ```bash
    curl -fsSL https://raw.githubusercontent.com/DerekDefense/DuoShine/main/steamos/install.sh | bash
    ```
-   Go back to Gaming Mode and pair again (`duoshine pair 1234` in Konsole, or the panel if you use Decky).
+   DuoLight then shows a new PC beside the old one, because DuoShine has an identity of its own. Pair it: choose it, and type its four digits as `duoshine pair 1234` in the same Konsole. The old one stays silent; the menu at the top left can forget it. Return to Gaming Mode.
 9. **Does the game take the Duo's shape?** Play. There should be no black bars, on the inner and on the outer screen. Fold while playing.
 10. **Change without a gap.** Turn **Detail** and **Sharpness** while something moves. The picture should not stop.
-11. **PyroWave.** Detail, then the finer knobs, then **Codec: PyroWave**, with **Full colour** on. Does it stay smooth? What do the ms at the top say, next to HEVC?
-12. **HDR.** *This is the second big question.* In Konsole: `duoshine screen on`, or the switch in the panel. The TV goes dark and Gaming Mode comes back on the device after some seconds. Turn on HDR in Steam's display settings and in the game. The strip should say **HDR**.
-13. **Back.** `duoshine screen off`, or restart the PC. The TV must have Gaming Mode as before.
-14. In Konsole: `duoshine check`. Keep what it prints.
+11. **PyroWave.** Detail, then the finer knobs, then **Codec: PyroWave**, with **Full colour** on. **Detail** then jumps to 500 Mbps, which it needs, and remembers that apart from the other codecs. Does it stay smooth? What do the ms at the top say, next to HEVC?
+12. **HDR.** *This is the second big question.* Switch to Desktop Mode, and in Konsole: `duoshine screen on`. It fetches its own Gamescope and says *Ready*. Then **Return to Gaming Mode**. From here on the TV stays dark. After about 20 seconds open the PC in DuoLight and play. Turn on HDR in Steam's display settings and in the game. The strip should say **HDR**. (With Decky, the switch *A screen for your device* does the same from inside Gaming Mode.)
+
+    If the TV shows Gaming Mode after all, it didn't work and went back by itself: `duoshine screen` in Desktop Mode says why.
+13. **Back.** Restart the PC from Steam's menu on the device. The TV must have Gaming Mode as before. If nothing is left to press, hold the PC's power button: a restart always brings the TV back.
+14. In Desktop Mode, in Konsole: `duoshine check`. Keep what it prints; the second half is from Gaming Mode.
 
 ## D. The big display (2 minutes)
 

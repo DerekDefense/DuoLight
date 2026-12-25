@@ -9,13 +9,14 @@ Read [BRIEF.md](BRIEF.md) first. The other half is [DuoShine](https://github.com
 | What | Where |
 | --- | --- |
 | Engine and core (`Kit/`): pairing with ordinary Sunshine v2026.516, game list, H.264 and HEVC at 720p and up to 120 fps, 2, 6 and 8 channels | container, with `duo-probe` |
-| 800 Mbps asked for at 60 fps: 637 Mbps of picture and its protection arrive, nothing lost. Above that Sunshine's own pacing (about 800 Mbps) is the limit | container, with frames of noise in place of an encoder |
+| 800 Mbps asked for at 60 fps: 637 Mbps of picture and its protection arrive, nothing lost. Ordinary Sunshine sends 800 Mbps at most, repair data included, so the app stops at 650 there and says so. DuoShine follows what was asked: with 1,200 a frame arrived at a rate of 935, as fast as the container could | container, with frames of noise in place of an encoder |
 | 2% of the network's packets thrown away: 59 of 60 frames, nothing lost. 12%: 28 frames a second, and it recovers | container |
 | Changing size, speed, bitrate and protection during a stream with DuoShine, on the same connection: 11 to 190 ms, nothing lost | container |
 | Gaming Mode: DuoShine captures a real Gamescope, the game gets exactly the device's shape, and Steam gets its screen back afterwards | container, Gamescope running in software |
 | HDR out of Gaming Mode through DuoShine's own patched Gamescope, 10-bit PQ, colours measured | container, as PyroWave, with an SDR program as the game |
 | PyroWave from PC to engine, 4:4:4 10-bit | container |
-| Settings, dials, notes, header reading, frame pacing, report scrubbing | `swift test` in `Kit/` |
+| Settings, dials, notes, header reading, frame pacing, report scrubbing, what is tried next when a stream fails, leaving while a PC is silent, sound channels that stay together | `swift test` in `Kit/` |
+| `duoshine screen` with SteamOS's own session files under a real systemd: on, off, a Gamescope that hangs, breaks or keeps ending, Desktop Mode | container, `scripts/duoshine/try_session.sh` in DuoShine; Gamescope, Steam and the login screen are stand-ins |
 | The published DuoShine package on the newest Arch Linux with a real Gamescope 3.17.4: pairs, plays, changes size in the middle, puts everything back | GitHub, on every change to DuoShine |
 | The app builds for real devices, release configuration | GitHub's Macs |
 | The app on the iPad Pro simulator: home, the sample scene (HEVC 4:4:4 10-bit HDR), the dials, the split line, the speed check | simulator, looked at in pictures |
@@ -38,6 +39,25 @@ cd Kit && swift build && swift test
 ```
 
 A push that touches `App/`, `Kit/` or the workflow cancels a Mac run that is still waiting, so gather changes first. Runs are sometimes given up by GitHub after 15 minutes of waiting ("not acquired by Runner"); push again.
+
+## A review, and what came of it
+
+Another agent read both repositories. What it found, and how each fix was checked:
+
+| Found | Now | Checked by |
+| --- | --- | --- |
+| SteamOS refuses a restart of Gaming Mode's service, and ends a silent Gamescope after 5 s | the login ends and SteamOS logs in again; every start is a trial of a minute | `try_session.sh` |
+| Steam is set up afresh after three sessions under a minute | none is ended sooner | `try_session.sh` |
+| The first game was asked for at a stand-in's size | it waits for the screen | the `ASKING` line of `-stage first` on the simulator |
+| No picture meant giving up PyroWave, 4:4:4 and HDR for good, also when only the network failed | `Rescue`: one thing at a time, only for a picture that never came, and the dial says so | `RescueTests` |
+| Leaving while the PC was silent took up to a minute | broken off at once | `RescueTests`, against a PC that takes the call and says nothing |
+| Frames that arrive and are never decoded went unnoticed | `Vigil` notices after 4 s | `RescueTests` |
+| Before and Now with HDR on one side only | the ordinary side is shown at HDR's paper white | compiled; needs eyes |
+| Sound after a phone call; channels in headphones | starts again; the first channel to ask decides, whichever it is | `SoundTests` for the second |
+| A controller that comes back had no settings | gets them | compiled |
+| A Keychain that doesn't answer led to a new key, and pairing again | only when there is none | compiled |
+| DuoShine killed while playing left Steam at the phone's size | sizes are kept on Gamescope's display and given back at the next start | container, real Gamescope |
+| No mouse on DuoShine's own screen | its Gamescope takes them through the login session | GitHub, `try_gamescope.sh` |
 
 ## Tried and dropped
 

@@ -93,6 +93,18 @@ do {
         try stream.start(client, info: info, game: game)
         print(String(format: "playing after %.2f s", Date().timeIntervalSince(began)))
         Thread.sleep(forTimeInterval: Double(options["seconds"] ?? "6")!)
+        // touch=yes: a mouse that moves and clicks, and a controller that presses A, to see whether they reach the game
+        if options["touch"] == "yes" {
+            var pad = Pad(), traits = PadTraits(); traits.family = .playStation; traits.buttons = [.a, .b]
+            GameInput.arrived(0, all: 1, traits)
+            Thread.sleep(forTimeInterval: 1)
+            for i in 0..<40 {
+                GameInput.moveMouse(i < 20 ? -40 : 15, i < 20 ? -40 : 10)
+                pad.buttons = i % 10 < 5 ? .a : []; GameInput.send(pad, player: 0, all: 1)
+                usleep(30_000)
+            }
+            GameInput.click(true); usleep(50_000); GameInput.click(false); usleep(500_000)
+        }
         // change=sharpness:50+speed:30   with DuoShine, while it plays
         if let wish = options["change"] {
             for part in wish.split(separator: "+") { let kv = part.split(separator: ":"); changes[Knob(rawValue: String(kv[0]))!] = .number(Double(kv[1])!) }
