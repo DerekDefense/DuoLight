@@ -161,12 +161,16 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
 
         if fresh != nil {
             let figures = pictures.figures
+            #if targetEnvironment(simulator)
+            figures?.shown(at: GameStream.now, decode: picture.decode, wait: Double(Int64(GameStream.now) - Int64(picture.ready)) / 1000)   // it can't tell when
+            #else
             update.drawable.addPresentedHandler { drawable in
                 guard drawable.presentedTime > 0 else { figures?.skipped(); return }
                 let ago = CACurrentMediaTime() - drawable.presentedTime
                 let at = GameStream.now &- UInt64(max(0, ago) * 1_000_000)
                 figures?.shown(at: at, decode: picture.decode, wait: Double(Int64(at) - Int64(picture.ready)) / 1000)
             }
+            #endif
         }
         commands.addCompletedHandler { _ in withExtendedLifetime(held) {} }
         commands.present(update.drawable)

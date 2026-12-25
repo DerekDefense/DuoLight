@@ -39,6 +39,40 @@ public struct PictureFacts: Equatable, Sendable {
         guard !bits.failed, width > 0, height > 0, width <= 16384, height <= 16384, self.bits <= 16 else { return nil }
     }
 
+    /// From an H.264 sequence parameter set, without its start code.
+    public init?(h264 sps: [UInt8]) {
+        var bits = Bits(sps, removingEscapes: true)
+        bits.skip(8)
+        let profile = bits.read(8)
+        bits.skip(16)
+        _ = bits.golomb()
+        var chroma = 1
+        if [100, 110, 122, 244, 44].contains(profile) {
+            chroma = bits.golomb()
+            if chroma == 3 { bits.skip(1) }
+            self.bits = bits.golomb() + 8
+            _ = bits.golomb(); bits.skip(1)
+            if bits.flag() { return nil }      // its own scaling lists, which no PC here sends
+        }
+        _ = bits.golomb()
+        switch bits.golomb() {
+        case 0: _ = bits.golomb()
+        case 1: bits.skip(1); for _ in 0..<2 { _ = bits.golomb() }; for _ in 0..<min(bits.golomb(), 255) { _ = bits.golomb() }
+        default: break
+        }
+        _ = bits.golomb(); bits.skip(1)
+        width = (bits.golomb() + 1) * 16
+        height = (bits.golomb() + 1) * 16
+        if !bits.flag() { height *= 2; bits.skip(1) }
+        bits.skip(1)
+        if bits.flag() {
+            width -= (chroma == 3 ? 1 : 2) * (bits.golomb() + bits.golomb())
+            height -= (chroma == 1 ? 2 : 1) * (bits.golomb() + bits.golomb())
+        }
+        fullColour = chroma == 3
+        guard !bits.failed, width > 0, height > 0, width <= 16384, height <= 16384, self.bits <= 16 else { return nil }
+    }
+
     /// The bytes DuoShine puts before each PyroWave frame, which PyroWave itself doesn't see.
     public static let pyrowaveHeader = 8
 

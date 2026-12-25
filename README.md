@@ -1,5 +1,92 @@
 # DuoLight
 
-The best way to play PC games on an iPhone Duo and an iPad Pro, with its own Liquid Glass interface. Its partner on the PC is [DuoShine](https://github.com/DerekDefense/DuoShine).
+Plays the games on your PC on an iPhone Duo and an iPad Pro, in the best picture each screen can show, and lets you tune that picture while the game runs.
 
-There is no app yet. [BRIEF.md](BRIEF.md) says what it has to be.
+![Tuning over a running game](docs/duo-tune.jpg)
+
+It works with ordinary [Sunshine](https://github.com/LizardByte/Sunshine). With its partner on the PC, [DuoShine](https://github.com/DerekDefense/DuoShine), games take the exact shape of the screen you are on, settings change without a gap, and PyroWave is there to try.
+
+> **How far it is.** The streaming part has played from real Sunshine and DuoShine in a Linux container. The app has been seen on Apple's simulators only, never on a real Duo or iPad, and never with a real game. [TRY-IT.md](TRY-IT.md) is the 15 minutes that settle the rest, and [below](#candidly) is what I'm least sure of.
+
+## From nothing to playing
+
+**You need** a Mac with Xcode 27.1, an iPhone Duo or iPad Pro with iOS 27.1, and a PC with Sunshine or DuoShine on the same network.
+
+1. `git clone https://github.com/DerekDefense/DuoLight` and open `DuoLight.xcodeproj`.
+2. Click *DuoLight* at the top left, then *Signing & Capabilities*, and choose your team.
+3. Connect the device, choose it at the top, press ▶. Allow it on the device under *Settings, General, VPN & Device Management* the first time.
+4. Open DuoLight and let it use the local network. Your PC appears by itself. If it doesn't, **Add a PC** takes its address.
+5. Choose it and press **Pair**. Type the four digits on the PC: in DuoShine's panel, or at https://localhost:47990 under *PIN*.
+6. Choose a game.
+
+No PC near? **Try the picture** opens a built-in HDR scene with all the controls.
+
+## Playing
+
+![Your games](docs/duo-home.jpg)
+
+Everything works with the controller alone, and by touch. The hints on the screen show your own controller's buttons.
+
+| | Controller | Touch |
+| --- | --- | --- |
+| Tune | both middle buttons together | tap the game, then **Tune** |
+| Choose, turn | left stick or D-pad | slide on a dial |
+| Finer settings of a dial | A | tap the dial |
+| See the difference | X | the button of that name |
+| Move the line, zoom | right stick, triggers | drag, two fingers |
+| Back to the game | both middle buttons, or B | **Done** |
+| Leave the game running | from Tune, **Leave** | tap the game, then **Leave** |
+
+### Six dials
+
+A hundred settings are hard to find and hard to judge. Here there are six dials, named after what you see, hear and feel: **Detail, Sharpness, Motion, Colour, Sound, Controller**. Turning a dial moves the one setting that matters most. Opening it shows the few finer ones behind it, such as the codec behind Detail or 4:4:4 behind Colour. The game keeps running behind them, and each one says what to look at.
+
+What you change belongs to the game and the screen you are on, and comes back by itself next time. **Use for every game** makes it the standard for that screen.
+
+### See the difference
+
+![4:2:0 beside 4:4:4](docs/duo-compare.jpg)
+
+A line across the live game: the picture as it was on one side, as it is on the other. For 4:4:4 and HDR it shows what they add by imitating the lesser version of the same frame, so both sides are the same moment. Drag the line, and zoom in to the pixels.
+
+### The strip that tells the truth
+
+The line at the top is read from the video itself and from what the screen really showed, not from what was asked for. Orange means it isn't what you asked, and the setting says why: "This PC's graphics can't make 4:4:4 HEVC. PyroWave can."
+
+### The Duo
+
+![Half folded](docs/duo-table.jpg)
+
+All its screens have nearly the same shape, folded or not, so a game drawn for one fits them all. Fold or unfold in the middle of a game: it moves along, and with DuoShine it is redrawn at that screen's size.
+
+**Half folded,** the upper half is the game and the lower half is yours: the dials, a touchpad for the PC's pointer, or the **lens**, which shows a part of the game large and live, such as the map, your health or small text.
+
+### The iPad and a big display
+
+![On the iPad](docs/ipad-tune.jpg)
+
+Connect a display and the game moves to it, at its own size, speed and HDR. The iPad becomes what the Duo's lower half is, with a chart of where each millisecond goes.
+
+## Choices you may wonder about
+
+- **Frames are shown one steady step late** rather than as soon as possible, because that is what makes motion even. *Motion, Timing* has *Soonest*, if you prefer that.
+- **Bitrate starts at 150 Mbps** for HEVC. Reports from iPads mention stutter above that. The dial goes to 1,200, and the figures tell you when your Wi-Fi has had enough.
+- **HDR, codec, 4:4:4 and speakers reconnect** for about a second, even with DuoShine, because both ends have to start over for them. The last picture stays up meanwhile.
+- **Encryption of the picture is on.** It can be turned off; what you press on the controller is always encrypted.
+- **No on-screen game buttons,** no playing away from home, no microphone. Not now.
+
+## When something goes wrong
+
+**ⓘ** on the home screen measures how fast this device decodes, and writes a report you can read before you share it. It contains no names, addresses or keys, and nothing leaves the device by itself.
+
+## Candidly
+
+- **PyroWave's speed** on these devices is unknown. The first step of [TRY-IT.md](TRY-IT.md) measures it. If it is too slow, HEVC and AV1 are not affected.
+- **HDR from Gaming Mode** works in the container, through DuoShine's own copy of Gamescope. Whether SteamOS 3.10 takes it is step 12.
+- **"One pixel for each pixel".** The simulator draws the Duo's inner screen at 2853 × 2007 and the real one has 2670 × 1878. DuoLight asks the screen itself, but whether the last step is exact can only be seen on the device.
+- **Folding, controllers with everything they can do, surround sound and the big display** are written to Apple's documentation and have not met the real thing.
+- **Windows** with DuoShine is the least tested part of all.
+
+## Licence
+
+GPL version 3, with permission for app stores: [LICENSE](LICENSE). What it is built on: [CREDITS.md](CREDITS.md). How it is made, and what comes next: [PROGRESS.md](PROGRESS.md).

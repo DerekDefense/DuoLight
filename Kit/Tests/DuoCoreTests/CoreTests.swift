@@ -43,6 +43,8 @@ final class CoreTests: XCTestCase {
                        PictureFacts(width: 2670, height: 1878, bits: 10, fullColour: true))
         XCTAssertEqual(PictureFacts(hevc: bytes("420101016000000300900000030000030078a003c08010e596566924caf0168080000003008000000f04")),
                        PictureFacts(width: 1920, height: 1080))
+        XCTAssertEqual(PictureFacts(h264: bytes("67640028acd94056020fe5c044000003000400000300f03c60c658")), PictureFacts(width: 1376, height: 1032))
+        XCTAssertEqual(PictureFacts(h264: bytes("67f4001f919b280800b3cf2e0220000003002000000781e30632c0")), PictureFacts(width: 1018, height: 700, fullColour: true))
         func av1(_ hex: String) -> PictureFacts? { bytes(hex).withUnsafeBytes { PictureFacts.av1($0)?.facts } }
         XCTAssertEqual(av1("12000a0e0000002d4cffb3c6af95091009043200"), PictureFacts(width: 1280, height: 720, bits: 10, transfer: 16))
         let full = av1("12000a0e20000062ea9b7aab95f2408040843200")
