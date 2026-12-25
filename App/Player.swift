@@ -57,6 +57,22 @@ final class Player {
     var setup: Setup { setups.setup(for: screen, game: gameKey) }
     var pcName: String { pc?.name ?? "" }
     var hasShine: Bool { info.duoShine != nil }
+
+    /// Why something isn't as asked: known before the stream began, or seen in what really arrives.
+    func why(_ knob: Knob) -> String? {
+        if let note = plan?.notes[knob] { return note }
+        guard !sample, let plan, let picture = figures.picture else { return nil }
+        switch knob {
+        case .hdr where plan.hdr && !picture.hdr:
+            return hasShine ? "The PC sends SDR. In Gaming Mode, turn on “A screen for your device” in DuoShine's panel. The game needs HDR on too."
+                : "The PC sends SDR. Turn on HDR for its screen, and in the game."
+        case .fullColour where plan.fullColour && !picture.fullColour: return "The PC sends 4:2:0 all the same."
+        case .tenBit where plan.tenBit && picture.bits < 10: return "The PC sends 8-bit all the same."
+        case .sharpness where picture.width < plan.size.width - 2 || picture.height < plan.size.height - 2:
+            return "The PC sends \(picture.width) × \(picture.height). Its own screen may be smaller than this one."
+        default: return nil
+        }
+    }
     var device: Ability { ability }
 
     // MARK: Starting and stopping

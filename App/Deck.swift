@@ -170,7 +170,7 @@ struct DialRow: View {
         .frame(maxWidth: large ? .infinity : 760)
     }
     /// A warning mark where what arrives isn't what was asked for.
-    private func actual(_ knob: Knob) -> Bool { player.plan?.notes[knob] == nil }
+    private func actual(_ knob: Knob) -> Bool { player.why(knob) == nil }
 }
 
 struct KnobRow: View {
@@ -185,7 +185,7 @@ struct KnobRow: View {
                         Button { deck.knob = nil } label: { Image(systemName: "chevron.left").font(.title3.weight(.semibold)).frame(width: 44, height: large ? 150 : 108) }
                             .buttonStyle(.plain).glassEffect(.regular.interactive(), in: .rect(cornerRadius: 22)).accessibilityLabel("Back to all dials")
                         ForEach(Array(deck.current.knobs.enumerated()), id: \.element.id) { i, info in
-                            DialFace(name: info.name, symbol: nil, info: info, value: player.setup[info.knob], actual: player.plan?.notes[info.knob] == nil, focused: i == deck.knob, large: large) {
+                            DialFace(name: info.name, symbol: nil, info: info, value: player.setup[info.knob], actual: player.why(info.knob) == nil, focused: i == deck.knob, large: large) {
                                 deck.knob = i
                             } turn: { player.set(info.knob, to: $0) }
                             .frame(width: large ? 150 : 118).id(i)
@@ -254,7 +254,7 @@ struct Advice: View {
     let deck: Deck
     @Environment(Player.self) private var player
     var body: some View {
-        let info = deck.info, note = player.plan?.notes[info.knob]
+        let info = deck.info, note = player.why(info.knob)
         HStack(alignment: .center, spacing: 18) {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 8) {
@@ -340,9 +340,9 @@ struct TruthStrip: View {
             if let p = f.picture {
                 item("\(p.width)×\(p.height)", ok: plan.map { $0.size == Size(p.width, p.height) } ?? true)
                 item("\(Int(f.shownFPS.rounded())) fps", ok: plan.map { f.shownFPS > Double($0.fps) * 0.93 } ?? true)
-                item(p.hdr ? "HDR" : "SDR", ok: plan.map { $0.hdr == p.hdr } ?? true)
-                if all { item("\(p.bits)-bit \(p.fullColour ? "4:4:4" : "4:2:0")", ok: plan?.notes[.fullColour] == nil) }
-                item(f.codec?.name ?? "", ok: plan?.notes[.codec] == nil)
+                item(p.hdr ? "HDR" : "SDR", ok: player.why(.hdr) == nil)
+                if all { item("\(p.bits)-bit \(p.fullColour ? "4:4:4" : "4:2:0")", ok: player.why(.fullColour) == nil) }
+                item(f.codec?.name ?? "", ok: player.why(.codec) == nil)
                 item("\(Int(f.megabits.rounded())) Mbps", ok: !player.poor)
                 if !player.sample { item(String(format: "%.0f ms", f.total), ok: true) }
                 if all, f.lostFrames > 0 { item("\(f.lostFrames) lost", ok: false) }
