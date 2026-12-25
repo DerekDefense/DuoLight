@@ -11,12 +11,12 @@ The owner asked for good reasons to trust both before they go on their devices. 
 | Part | State |
 | --- | --- |
 | 1. Sunshine's six fixes compared, its tests run, the App run green | compared, and nothing was lost except two of Sunshine's tests, which are in now. 357 of its tests pass on GitHub (DuoShine run 51780300592), 7 need hardware or Windows. App run 51773289824 is green |
-| 2. DuoLight's traffic, recorded on GitHub's Macs (`tools/traffic/`, workflow *Traffic*) | the first recording is running (run 51779602302), with ordinary Sunshine as the PC. The next uses DuoShine built for a Mac |
-| 3. DuoShine's traffic (`scripts/duoshine/record_traffic.sh` there) | recorded once; the check of it had a mistake of its own, mended. Running again (DuoShine run 51783033468) |
+| 2. DuoLight's traffic, recorded on GitHub's Macs (`tools/traffic/`, workflow *Traffic*) | run 51779602302 recorded well, but its test PC never started. Run 51784852917 is the next; its Mac jobs are often given up while waiting, so start them again |
+| 3. DuoShine's traffic (`scripts/duoshine/record_traffic.sh` there) | done: DuoShine run 51786165739, only the device and the local search |
 | 4. `duoshine extras hdr` removed | done; an update takes the right away, tried in the container |
 | 5. Numbered releases, `duoshine update` asks, checksums in the source, attestations, pinned actions | written, and the installer and `duoshine update` tried in the container. No release has been published yet: do it last, as `docs/duoshine.md` says |
 | 6. The freeze at the end of a game | found and fixed: two threads used PulseAudio's connection at once. 24 of 24 sessions clean since, 2 of 4 before |
-| 7. [TRUST.md](TRUST.md) and the other documents | TRUST.md needs the recordings' results; `docs/traffic.md` is not written yet |
+| 7. [TRUST.md](TRUST.md) and the other documents | TRUST.md and `docs/traffic.md` need DuoLight's recordings |
 
 Borrowed parts are compared with their makers' by `tools/compare_parts.sh`: all the same, except 36 marked lines in the engine.
 
