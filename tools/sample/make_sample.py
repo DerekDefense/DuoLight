@@ -23,10 +23,27 @@ def words():
     t = gl.texture(image.size, 1, image.tobytes()); t.build_mipmaps(); t.anisotropy = 8
     return t
 
+def overlay():
+    """What games lay over their picture: a map with lines of one pixel, and small print. Here full colour shows most."""
+    S = 420
+    rng = np.random.default_rng(7); image = Image.new("RGBA", (S, S), (4, 6, 14, 235)); draw = ImageDraw.Draw(image); draw.fontmode = "1"
+    red, blue, green, pink, amber = (255, 24, 24, 255), (40, 70, 255, 255), (20, 230, 70, 255), (255, 40, 200, 255), (255, 170, 30, 255)
+    for i in range(14):      # depths of the harbour
+        y = 250 + i * 12; draw.line([(x, y + 9 * np.sin(x / 31 + i * .7) + 4 * np.sin(x / 11 + i)) for x in range(0, S, 3)], blue, 1)
+    for x in range(18, S, 26): draw.line([(x, 0), (x + 24, 236)], red if x // 26 % 3 else amber, 1)
+    for y in range(16, 236, 22): draw.line([(0, y), (S, y - 10)], red if y // 22 % 3 else amber, 1)
+    route = [(60, 400), (92, 330), (150, 300), (170, 236), (182, 180), (260, 172), (268, 96), (352, 88)]
+    draw.line(route, pink, 3); draw.ellipse((344, 80, 360, 96), outline=pink); draw.regular_polygon((60, 400, 9), 3, fill=green)
+    font = ImageFont.truetype("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf", 17)
+    for at, text, colour in [((20, 60), "Orion Street", blue), ((196, 128), "Night Harbour 0.4 km", red), ((30, 204), "Pier 7", green), ((196, 268), "depth 12 m, 14 m, 18 m", pink), ((150, 372), "ferry 23:40, 23:55, 00:10", red)]:
+        box = draw.textbbox(at, text, font=font); draw.rectangle((box[0] - 4, box[1] - 3, box[2] + 4, box[3] + 3), fill=(4, 6, 14, 255)); draw.text(at, text, colour, font=font)
+    draw.rectangle((0, 0, S - 1, S - 1), outline=(150, 160, 190, 255), width=2)
+    return gl.texture(image.size, 4, image.transpose(Image.FLIP_TOP_BOTTOM).tobytes())
+
 program = gl.program(vertex_shader="#version 330\nin vec2 p; out vec2 uv; void main(){uv=p*.5+.5;gl_Position=vec4(p,0,1);}", fragment_shader=(here / "scene.glsl").read_text())
 quad = gl.simple_vertex_array(program, gl.buffer(np.array([-1, -1, 3, -1, -1, 3], "f4")), "p")
 target = gl.framebuffer([gl.texture((W, H), 4, dtype="f2")])
-words().use(0); program["words"] = 0; program["R"] = (W, H)
+words().use(0); program["words"] = 0; program["R"] = (W, H); chart = overlay(); chart.filter = (gl.NEAREST, gl.NEAREST); chart.use(1); program["chart"] = 1
 
 def frame(t):
     target.use(); program["T"] = t; quad.render()

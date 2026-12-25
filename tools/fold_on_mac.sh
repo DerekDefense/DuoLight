@@ -40,6 +40,11 @@ say "opening: $(duo open --duration 1 || echo ' IT DID NOT OPEN')"
 start home; picture inner-home
 say "turning the home screen: $(duo rotate portrait || echo ' IT DID NOT TURN')"; picture inner-home-upright; duo rotate landscape >/dev/null
 start tune; picture inner-tune
+# The same game, held like a laptop: the upper half is the game, the lower half the controls.
+say "half folded: $(duo hinge 110 || echo ' IT DID NOT FOLD')"; sleep 3
+say "turned like a laptop: $(duo rotate portrait || echo ' IT DID NOT TURN')"; picture inner-laptop
+start table; sleep 3; duo rotate portrait >/dev/null; picture inner-laptop-lens
+duo open --duration 1 >/dev/null; duo rotate landscape >/dev/null
 start compare; picture inner-compare 6
 
 echo "--- one game, folded and unfolded"

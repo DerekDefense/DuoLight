@@ -1,6 +1,6 @@
 #version 330
 // A night harbour, looped over `T` from 0 to 1. Output is light in nits / 10000 encoded with PQ, BT.2020.
-uniform vec2 R; uniform float T; uniform sampler2D words; in vec2 uv; out vec4 o;
+uniform vec2 R; uniform float T; uniform sampler2D words, chart; in vec2 uv; out vec4 o;
 #define TAU 6.2831853
 float h1(float n){return fract(sin(n*127.1)*43758.5453);}
 float h2(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
@@ -83,6 +83,9 @@ void main(){
         float a=smoothstep(wd,wd-.09,abs(x-cx)); vec3 gc=mix(vec3(.006,.018,.007),vec3(.055,.120,.026),up)*(.4+.9*r); gc+=vec3(.22,.12,.035)*pow(up,3.)*r*.55; c=mix(c,gc,a);} } }
   // Rain, falling a whole number of times.
   for(int l=0;l<3;l++){float s=float(l)+1.; vec2 a=vec2(p.x*(34.+22.*s)+p.y*3.,p.y*(1.6+s*.8)); float col=floor(a.x); float y=fract(a.y+h1(col+s*9.)+T*(2.+s)); float d=smoothstep(.5,.35,abs(fract(a.x)-.5)*3.2/s*1.6)*smoothstep(.0,.03,y)*smoothstep(.13,.04,y)*step(.62,h1(col*1.7+s)); c+=vec3(.10,.115,.15)*d*.22;}
+  // The game's map, on whole pixels: it stays where it is.
+  vec2 spot=gl_FragCoord.xy-vec2(72.,R.y-150.-420.);
+  if(spot.x>=0.&&spot.x<420.&&spot.y>=0.&&spot.y<420.){ vec4 m=texelFetch(chart,ivec2(spot),0); c=mix(c,pow(m.rgb,vec3(2.2))*.75,m.a); }
   c*=1.9; // 1 is 203 nits, paper white
   // Lamps are allowed to be lamps: up to 1,000 nits.
   c=c/(1.+max(max(c.r,c.g),c.b)/22.); c=min(c,vec3(4.93));
