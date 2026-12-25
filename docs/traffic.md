@@ -4,7 +4,7 @@ Recorded on GitHub's machines. Everything the whole computer sent and received w
 
 ## DuoLight
 
-**On the iPad Pro it talked only to the PC it plays from, and asked the local network where that PC is.** Recorded on 25 December 2026 ([run 51812484046](https://github.com/DerekDefense/DuoLight/actions/runs/51812484046), DuoLight 475b296) on the simulated iPad Pro: first start, finding the PC, pairing, a game, all six dials, leaving, the report, half a minute in the background and back, and five idle minutes with the app open.
+**On the iPad Pro it talked only to the PC it plays from, and asked the local network where that PC is.** Recorded on 25 December 2026 ([run 51812484046](https://github.com/DerekDefense/DuoLight/actions/runs/51812484046), DuoLight 475b296) on the simulated iPad Pro with iPadOS 27.2: first start, finding the PC, pairing, a game, all six dials, leaving, the report, half a minute in the background and back, and five idle minutes with the app open.
 
 | With whom | For what | Sent | Received |
 | --- | --- | --- | --- |
