@@ -8,6 +8,7 @@ struct AboutView: View {
     @State private var results: [Probe.Timing] = []
     @State private var doing: String?
     @State private var showReport = false
+    @State private var showLicences = false
 
     var body: some View {
         NavigationStack {
@@ -39,7 +40,11 @@ struct AboutView: View {
                 Section {
                     Button { showReport = true } label: { Label("Read the report", systemImage: "doc.text") }
                 } footer: { Text("What happened since the app opened, and the results above. No names, addresses or keys. Nothing leaves this device unless you share it.") }
-                Section { Text("DuoLight is free software under the GPL, version 3. It is built on Moonlight’s engine, Opus, OpenSSL, Expat and PyroWave.").font(.footnote).foregroundStyle(.secondary) }
+                Section {
+                    LabeledContent("Version", value: Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "?")
+                    Button { showLicences = true } label: { Label("Licences", systemImage: "text.book.closed") }
+                    Link(destination: URL(string: "https://github.com/DerekDefense/DuoLight")!) { Label("Source code", systemImage: "safari") }
+                } header: { Text("DuoLight") } footer: { Text("© 2026 the DuoLight contributors. DuoLight is free software: you may share and change it under the GNU General Public License, version 3. It comes with absolutely no warranty. It is an independent project, built on Moonlight’s streaming engine.") }
             }
             .navigationTitle("About this device")
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -48,8 +53,9 @@ struct AboutView: View {
                 ScrollView { Text(text).font(.caption.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding() }
                     .navigationTitle("Report").toolbar { ShareLink(item: text) }
             }
+            .navigationDestination(isPresented: $showLicences) { LicencesView() }
         }
-        .onAppear { if Staging.name == "checks" { check() } }
+        .onAppear { if Staging.name == "checks" { check() }; if Staging.name == "licences" { showLicences = true } }
     }
 
     /// The screen the app is on now, which on a Duo is one of two.

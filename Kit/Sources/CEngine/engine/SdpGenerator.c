@@ -1,3 +1,4 @@
+// Modified for DuoLight on 24 December 2026. The changes are marked with "DuoLight".
 #include "VideoFormats.h"
 #include "Limelight-internal.h"
 #include <inttypes.h>

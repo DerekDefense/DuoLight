@@ -1,6 +1,6 @@
 import Foundation
 
-/// Keeps the last few hundred log lines in memory and turns them into a report the owner can read before sharing.
+/// Keeps the last few hundred log lines in memory and turns them into a report that can be read before it is shared.
 /// Names, addresses and keys are taken out as lines come in, so they are never kept at all.
 public final class Log: @unchecked Sendable {
     public static let shared = Log()

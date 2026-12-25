@@ -1,0 +1,5 @@
+blank_issues_enabled: true
+contact_links:
+  - name: DuoShine
+    url: https://github.com/DerekDefense/DuoShine/issues
+    about: Problems with the PC side, such as installing it or Gaming Mode

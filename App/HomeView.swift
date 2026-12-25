@@ -57,7 +57,7 @@ struct HomeView: View {
             case .about: AboutView()
             }
         }
-        .onAppear { if ["checks", "about"].contains(Staging.name) { sheet = .about } }
+        .onAppear { if ["checks", "about", "licences"].contains(Staging.name) { sheet = .about } }
     }
 
     // MARK: Parts

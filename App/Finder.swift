@@ -22,7 +22,7 @@ final class Finder {
         var ref: DNSServiceRef?
         let status = DNSServiceBrowse(&ref, Self.here, 0, "_nvstream._tcp", "local.", { _, flags, interface, error, name, type, domain, context in
             let finder = Unmanaged<Finder>.fromOpaque(context!).takeUnretainedValue()
-            // What the system says when the owner said no to the local network.
+            // What the system says when the local network was refused.
             if error == DNSServiceErrorType(kDNSServiceErr_PolicyDenied) { finder.refused() }
             guard error == 0, flags & DNSServiceFlags(kDNSServiceFlagsAdd) != 0, let name, let type, let domain else { return }
             finder.ask(Asking(finder, interface), name, type, domain)

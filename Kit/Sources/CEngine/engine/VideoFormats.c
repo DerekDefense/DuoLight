@@ -1,3 +1,4 @@
+// Modified for DuoLight on 24 December 2026. The changes are marked with "DuoLight".
 /**
  * @file VideoFormats.c
  * @brief Negotiate modern and legacy video codecs using shared protocol capabilities.

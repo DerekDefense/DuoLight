@@ -19,7 +19,7 @@ typedef struct {
 #define DUO_HTTP_NO_ROUTE   -1  ///< nobody answered at that address
 #define DUO_HTTP_TIMEOUT    -2
 #define DUO_HTTP_TLS        -3
-#define DUO_HTTP_STRANGER   -4  ///< somebody answered, with whose key isn't the pinned one
+#define DUO_HTTP_STRANGER   -4  ///< somebody answered whose key isn't the pinned one
 #define DUO_HTTP_BROKEN     -5
 #define DUO_HTTP_CANCELLED  -6
 
@@ -29,7 +29,7 @@ duo_cancel *duo_cancel_new(void);
 void duo_cancel_set(duo_cancel *cancel);
 void duo_cancel_free(duo_cancel *cancel);
 
-/// Whether a certificate is one its owner signed itself, for this key. When it was made and until when it counts doesn't matter.
+/// Whether a certificate was made for this key and signed with it. When it was made and until when it counts doesn't matter.
 bool duo_has_key(const char *cert_pem, const char *key);
 
 /// One request, blocking. HTTPS is used when `pinned_key` is given, and only the server that proves it holds that key

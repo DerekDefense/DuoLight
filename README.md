@@ -1,96 +1,87 @@
-# DuoLight
+<p align="center"><img src="docs/images/icon.png" width="112" alt=""></p>
+<h1 align="center">DuoLight</h1>
+<p align="center">Play your PC games on iPhone Duo and iPad Pro, and tune the picture while the game runs.</p>
+<p align="center">
+  <a href="https://github.com/DerekDefense/DuoLight/releases/latest"><img src="https://img.shields.io/github/v/release/DerekDefense/DuoLight" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/iOS%20%7C%20iPadOS-27.1%2B-blue" alt="iOS and iPadOS 27.1 or later">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-GPL--3.0-blue" alt="Licence: GPL-3.0"></a>
+</p>
 
-Plays the games on your PC on an iPhone Duo and an iPad Pro, in the best picture each screen can show, and lets you tune that picture while the game runs.
+![The six dials over a running game](docs/images/duo-tune.jpg)
 
-![Tuning over a running game](docs/duo-tune.jpg)
+DuoLight is a game streaming client for [Sunshine](https://github.com/LizardByte/Sunshine), built on the streaming engine of [Moonlight](https://moonlight-stream.org). Its interface is native, made with Liquid Glass for folding and large screens.
 
-It works with ordinary [Sunshine](https://github.com/LizardByte/Sunshine). With its partner on the PC, [DuoShine](https://github.com/DerekDefense/DuoShine), games take the exact shape of the screen you are on, settings change without a gap, and PyroWave is there to try.
+<sub>Screenshots show the built-in sample scene on Apple's simulators.</sub>
 
-> **How far it is.** The streaming part has played from real Sunshine and DuoShine in a Linux container. The app has paired with a real Sunshine and played its desktop on Apple's simulators, but never on a real Duo or iPad, and never with a real game. All pictures here are from there: the Duo's inner screen, unfolded, and an iPad Pro, both with the built-in scene. [TRY-IT.md](TRY-IT.md) is the 15 minutes that settle the rest, and [below](#candidly) is what I'm least sure of.
+## Features
 
-**[Can I trust it?](TRUST.md)** What it is made from, whom it talks to, and what can't be known.
+- **Up to 120 fps, HDR and 4:4:4 colour** with HEVC, AV1, H.264 and [PyroWave](https://github.com/Themaister/pyrowave), as far as the device and the PC support them.
+- **Six dials instead of a wall of settings:** Detail, Sharpness, Motion, Colour, Sound and Controller. They open over the running game, and each game and screen keeps its own setup.
+- **See the difference:** compare the picture before and after a change, side by side in the live game.
+- **Measured figures:** resolution, frame rate, codec, colour and bitrate are read from the video that arrives, not from what was requested.
+- **Made for iPhone Duo:** fold and unfold in the middle of a game. Half folded, the game is above and the controls, a touchpad or a magnified part of the game are below.
+- **External displays on iPad:** the game moves to the display at its own size, frame rate and HDR, and the iPad becomes the control panel.
+- **Controllers:** the whole app can be used with a controller. Rumble, adaptive triggers, motion, touchpad and lights are supported.
+- **Private:** no accounts, no analytics. DuoLight talks only to your PC. See [Security and privacy](docs/security.md).
 
-## From nothing to playing
+## Project status
 
-**You need** an iPhone Duo or iPad Pro with iOS 27.1 or later, a Mac with Xcode to put DuoLight on it, and a PC with Sunshine or DuoShine on the same network.
+DuoLight has been tested on Apple's simulators and against Sunshine and DuoShine on test PCs. **It has not been verified on a physical iPhone Duo or iPad Pro yet.** HDR and 120 Hz output, decoding speed, controller features, surround sound and external displays still need testing on real devices. The [device checklist](docs/testing.md) lists what is open. Reports are welcome.
 
-1. **With [DuoLoader](https://github.com/DerekDefense/DuoLoader):** connect the device to the Mac, paste `https://github.com/DerekDefense/DuoLight` into DuoLoader, choose the device, press **Install**. New versions then show up in its menu.
-   **Or from the source,** with Xcode 27.1: `git clone https://github.com/DerekDefense/DuoLight`, open `DuoLight.xcodeproj`, choose your team under *DuoLight, Signing & Capabilities*, choose the device at the top, press ▶.
-2. The first time with a free Apple account, allow it on the device under *Settings, General, VPN & Device Management*.
-3. Open DuoLight and let it use the local network. Your PC appears by itself. If it doesn't, **Add a PC** takes its address.
-4. Choose it and press **Pair**. Type the four digits on the PC: in DuoShine's panel, or at https://localhost:47990 under *PIN*.
-5. Choose a game.
+## Requirements
 
-No PC near? **Try the picture** opens a built-in HDR scene with all the controls.
+- iPhone or iPad with iOS or iPadOS 27.1 or later. The interface is designed for iPhone Duo and iPad Pro.
+- A PC with [Sunshine](https://github.com/LizardByte/Sunshine) or [DuoShine](https://github.com/DerekDefense/DuoShine) on the same network, ideally wired to the router.
+- A Mac to install the app. DuoLight isn't on the App Store.
 
-## Playing
+## Installation
 
-![Your games](docs/duo-home.jpg)
+**With [DuoLoader](https://github.com/DerekDefense/DuoLoader):** paste `https://github.com/DerekDefense/DuoLight`, choose your devices and press **Install**. New versions are offered there. Any other tool that signs an IPA with your Apple account works too, using `DuoLight.ipa` from the [latest release](https://github.com/DerekDefense/DuoLight/releases/latest).
 
-Everything works with the controller alone, and by touch. The hints on the screen show your own controller's buttons.
+**From source,** with Xcode 27.1:
 
-| | Controller | Touch |
+1. `git clone https://github.com/DerekDefense/DuoLight` and open `DuoLight.xcodeproj`.
+2. Choose your team under *DuoLight, Signing & Capabilities*.
+3. Choose your device and press *Run*.
+
+With a free Apple account, allow the app once on the device under *Settings, General, VPN & Device Management*.
+
+## Getting started
+
+1. Open DuoLight and allow access to the local network. PCs running Sunshine or DuoShine appear by themselves. **Add a PC** takes an address.
+2. Choose your PC and press **Pair**. Enter the four digits on the PC: in Sunshine's web interface at https://localhost:47990 under *PIN*, or in DuoShine's panel.
+3. Choose a game and play. Press both middle buttons on the controller, or tap the game and then **Tune**, to open the dials.
+
+**Try the picture** plays a built-in HDR scene with all the controls, without a PC. The [user guide](docs/guide.md) covers everything else.
+
+## Sunshine or DuoShine?
+
+DuoLight works with standard Sunshine. [DuoShine](https://github.com/DerekDefense/DuoShine) is a version of Sunshine for SteamOS and Windows that adds features for DuoLight:
+
+| | Sunshine | DuoShine |
 | --- | --- | --- |
-| Tune | both middle buttons together | tap the game, then **Tune** |
-| Choose, turn | left stick or D-pad | slide on a dial |
-| Finer settings of a dial | A | tap the dial |
-| See the difference | X | the button of that name |
-| Move the line, zoom | right stick or D-pad, triggers | drag, two fingers |
-| Back to the game | both middle buttons, or B | **Done** |
-| Leave, and the game waits on the PC | from Tune, **Leave** | tap the game, then **Leave** |
-| Close a game on the PC | Y on the home screen, asks first | **Close it**. DuoShine on SteamOS can't close a game in Steam: there it says **Stop it here**, and the game stays open |
+| Pairing, streaming, HDR, 4:4:4, controllers | ✓ | ✓ |
+| Games take the shape of the device's screen, also while folding | | ✓ (SteamOS) |
+| Change size, frame rate and bitrate without reconnecting | | ✓ |
+| HDR from SteamOS's Gaming Mode | | ✓ |
+| PyroWave | | ✓ (SteamOS) |
 
-### Six dials
+## Documentation
 
-A hundred settings are hard to find and hard to judge. Here there are six dials, named after what you see, hear and feel: **Detail, Sharpness, Motion, Colour, Sound, Controller**. Turning a dial moves the one setting that matters most. Opening it shows the few finer ones behind it, such as the codec behind Detail or 4:4:4 behind Colour. The game keeps running behind them, and each one says what to look at.
+- [User guide](docs/guide.md)
+- [Security and privacy](docs/security.md)
+- [Testing on devices](docs/testing.md)
+- [Development](docs/development.md) and [contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
 
-What you change belongs to the game and the screen you are on, and comes back by itself next time. **Use for every game** makes it the standard for that screen.
+## Relationship to Moonlight
 
-### See the difference
+DuoLight is an independent project. It is not affiliated with or endorsed by Moonlight, and its problems should be reported [here](https://github.com/DerekDefense/DuoLight/issues), not to the Moonlight team.
 
-![4:2:0 beside 4:4:4](docs/duo-compare.jpg)
-
-A line across the live game: the picture as it was on one side, as it is on the other. For 4:4:4 and HDR it shows what they add by imitating the lesser version of the same frame, so both sides are the same moment. And it doesn't leave you searching: it measures where in the present picture the difference is greatest, and glides there. Drag the line, go closer with the triggers or two fingers, and turn the dial up and down meanwhile.
-
-### The strip that tells the truth
-
-The line at the top is read from the video itself and from what the screen really showed, not from what was asked for. Orange means it isn't what you asked, and the setting says why: "This PC's graphics can't make 4:4:4 HEVC. PyroWave can."
-
-### The Duo
-
-<img src="docs/duo-table.jpg" width="400" alt="Half folded: the game above, the dials below"> <img src="docs/duo-lens.jpg" width="400" alt="Half folded: the game above, the lens on its map below">
-
-All its screens have nearly the same shape, folded or not, so a game drawn for one fits them all. Fold or unfold in the middle of a game: it moves along, and with DuoShine it is redrawn at that screen's size.
-
-**Half folded,** the upper half is the game and the lower half is yours: the dials, a touchpad for the PC's pointer, or the **lens**, which shows a part of the game large and live, such as the map, your health or small text. It remembers its place in each game.
-
-### The iPad and a big display
-
-<img src="docs/ipad-tune.jpg" width="400" alt="On the iPad"> <img src="docs/ipad-display.jpg" width="400" alt="The iPad while a big display has the game">
-
-Connect a display and the game moves to it, at its own size, speed and HDR. The iPad becomes what the Duo's lower half is, with a part of the game large and live, and a chart of where each millisecond goes.
-
-## Choices you may wonder about
-
-- **Frames are shown one steady step late** rather than as soon as possible, because that is what makes motion even. *Motion, Timing* has *Soonest*, if you prefer that.
-- **Bitrate starts low for what the dial can do:** 100 Mbps outside, 150 inside, 200 on the iPad and a big display. Reports from iPads mention stutter above that. The dial goes to 1,200, and the figures tell you when your Wi-Fi has had enough. PyroWave needs several times as much, so it has a Detail of its own, 500 at first.
-- **HDR, codec, 4:4:4 and speakers reconnect** for about a second, even with DuoShine, because both ends have to start over for them. The last picture stays up meanwhile.
-- **Encryption of the picture is on.** It can be turned off; what you press on the controller is always encrypted.
-- **No on-screen game buttons,** no playing away from home, no microphone. Not now.
-
-## When something goes wrong
-
-**ⓘ** on the home screen measures how fast this device decodes, and writes a report you can read before you share it. It contains no names, addresses or keys, and nothing leaves the device by itself.
-
-## Candidly
-
-- **PyroWave's speed** on these devices is unknown. The first step of [TRY-IT.md](TRY-IT.md) measures it. If it is too slow, HEVC and AV1 are not affected.
-- **HDR from Gaming Mode** works in the container, through DuoShine's own copy of Gamescope. Whether SteamOS 3.10 takes it is step 13.
-- **"One pixel for each pixel".** The simulator draws the Duo's inner screen at 2853 × 2007 and the real one has 2670 × 1878. DuoLight asks the screen itself, but whether the last step is exact can only be seen on the device.
-- **Folding** works on the simulated Duo: one game went from outside to inside, half folded, like a book and like a laptop, and back without starting over. Opened flat from the laptop's position, it stays upright until you turn the device: iOS wouldn't be asked there.
-- **Controllers with everything they can do, surround sound and the big display** are written to Apple's documentation and have not met the real thing.
-- **Windows** with DuoShine is the least tested part of all.
+It uses Moonlight's streaming engine, [moonlight-common-c](https://github.com/moonlight-stream/moonlight-common-c), with small changes, and the libraries Moonlight publishes for its iOS app. The app and its interface are written for DuoLight and share no code with Moonlight's iOS app. For other devices, use the official [Moonlight clients](https://moonlight-stream.org).
 
 ## Licence
 
-GPL version 3, with permission for app stores: [LICENSE](LICENSE). What it is built on: [CREDITS.md](CREDITS.md). How it is made, and what comes next: [PROGRESS.md](PROGRESS.md).
+DuoLight is free software under the [GNU General Public License, version 3](LICENSE), with the same additional permission for app stores as Moonlight. It comes without any warranty.
+
+The software it includes, its licences and the changes made to it are listed in [Third-party software](THIRD-PARTY.md).

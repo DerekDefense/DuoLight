@@ -1,6 +1,6 @@
 import XCTest
 
-/// Goes through DuoLight as its owner will, on a simulator: first start, finding the PC, pairing, a game, the dials, folding,
+/// Goes through DuoLight as a user will, on a simulator: first start, finding the PC, pairing, a game, the dials, folding,
 /// leaving, the report, background and back, and five idle minutes. It says when each part begins, so that the recording made
 /// meanwhile (traffic_on_mac.sh) can be cut into the same parts.
 ///
@@ -127,7 +127,9 @@ final class Walk: XCTestCase {
             press("Read the report")
             rest(4)
             ask("picture report")
-            app.navigationBars.buttons.element(boundBy: 0).tap()
+            // The Duo has it beside the page, not in a bar
+            let back = [app.buttons["BackButton"].firstMatch, app.buttons["Back"].firstMatch, app.navigationBars.buttons.firstMatch].first { $0.exists }
+            if let back { back.tap() } else { miss("no way back from the report") }
             press("Done")
         }
 

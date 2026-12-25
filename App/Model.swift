@@ -45,6 +45,8 @@ final class Model {
     @ObservationIgnored private var finder: Finder?
     @ObservationIgnored private var rounds: Task<Void, Never>?
     @ObservationIgnored private var stopper: Stopper?
+    /// PCs that announced themselves and haven't answered yet: address and port. The network tells of each only once, so they are asked again every round.
+    @ObservationIgnored private var unanswered: [String: UInt16] = [:]
 
     private init() {
         player = Player(pads: pads)
@@ -57,13 +59,17 @@ final class Model {
 
     func wake() {
         guard !Staging.isOn else { return }
+        unanswered = [:]
         finder = Finder(found: { [weak self] address, port in MainActor.assumeIsolated { self?.met(address, port) } }, refused: { [weak self] in MainActor.assumeIsolated { self?.networkRefused = true } })
         finder?.start()
         rounds?.cancel()
         rounds = Task { [weak self] in
             while !Task.isCancelled {
                 guard let self else { return }
-                if self.player.phase == .idle { for pc in self.pcs { self.check(pc) } }
+                if self.player.phase == .idle {
+                    for pc in self.pcs { self.check(pc) }
+                    for (address, port) in self.unanswered { self.met(address, port, again: true) }
+                }
                 try? await Task.sleep(for: .seconds(4))
             }
         }
@@ -78,7 +84,14 @@ final class Model {
     private func words(_ error: Error) -> String { (error as? PCError)?.message ?? error.localizedDescription }
 
     /// Adds a PC by address. It proves who it is, so one that moved keeps its pairing, and nobody else gets it.
-    private func met(_ address: String, _ port: UInt16) { Task { _ = await add(address: address, port: port) } }
+    private func met(_ address: String, _ port: UInt16, again: Bool = false) {
+        unanswered[address] = nil
+        Task {
+            guard let problem = await add(address: address, port: port) else { return }
+            unanswered[address] = port
+            if !again { Log.shared.add("A PC announced itself, but: \(problem)") }
+        }
+    }
 
     func add(address: String, port: UInt16 = 47989) async -> String? {
         guard let client = client(PC(id: "", name: "", address: address, port: port)) else { return noKey }
@@ -134,7 +147,7 @@ final class Model {
         do { pin = try PCClient.newPIN() } catch { pairing = .failed(pc, words(error)); return }
         self.stopper = stopper
         pairing = .waiting(pc, pin: pin)
-        // A plain word, so the PC's list of devices is readable without telling anyone the owner's name.
+        // A plain word, so the PC's list of devices is readable without giving away anybody's name.
         let device = UIDevice.current.userInterfaceIdiom == .pad ? "iPad" : "iPhone"
         Task {
             let result = await off { try client.pair(pin: pin, info: try client.info(), deviceName: device, stopper: stopper) }
@@ -190,7 +203,7 @@ final class Model {
     }
 }
 
-/// `-stage home|pair|play|tune|compare|table|about|checks` (or `display`: an iPad while a big display has the game; `first`: a PC that never answers; `close`, `closesteam`: another game is in the way) shows a screen without a PC, for taking pictures on a simulator.
+/// `-stage home|pair|play|tune|compare|table|about|licences|checks` (or `display`: an iPad while a big display has the game; `first`: a PC that never answers; `close`, `closesteam`: another game is in the way) shows a screen without a PC, for taking pictures on a simulator.
 enum Staging {
     static let name: String? = UserDefaults.standard.string(forKey: "stage")
     static var isOn: Bool { name != nil }

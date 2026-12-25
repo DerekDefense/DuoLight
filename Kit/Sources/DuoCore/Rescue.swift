@@ -43,7 +43,7 @@ public struct Rescue: Sendable {
     /// The picture has been there for a while, so the next trouble is a new one.
     public mutating func settled() { tries = 0 }
 
-    /// The owner turned this knob, so what was left out because of it gets another chance.
+    /// This knob was turned, so what was left out because of it gets another chance.
     public mutating func chosen(_ knob: Knob) {
         switch knob {
         case .codec: left = [:]

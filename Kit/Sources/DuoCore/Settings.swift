@@ -94,7 +94,7 @@ public struct Setup: Equatable, Codable, Sendable {
     }
 }
 
-/// What the owner changed, and where. A game's own changes on a screen win over that screen's.
+/// What was changed by hand, and where. A game's own changes on a screen win over that screen's.
 public struct Setups: Equatable, Codable, Sendable {
     public private(set) var screens: [String: [Knob: Setting]] = [:]
     public private(set) var games: [String: [Knob: Setting]] = [:]

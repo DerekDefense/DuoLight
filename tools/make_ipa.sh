@@ -21,6 +21,7 @@ is "made for" "$(says CFBundleSupportedPlatforms:0)" iPhoneOS
 is "needs iOS" "$(says MinimumOSVersion)" 27.1
 is "iPhone and iPad" "$(says UIDeviceFamily:0) $(says UIDeviceFamily:1)" "1 2"
 is "processor" "$(lipo -archs "$app/DuoLight")" arm64
+is "licence texts" "$(find "$app" -name 'Licence-*.txt' | wc -l | tr -d ' ')" "$(find App/Licences -name 'Licence-*.txt' | wc -l | tr -d ' ')"
 is "links, someone's signature or profile inside" "$(find "$app" -type l -o -name embedded.mobileprovision -o -name _CodeSignature | wc -l | tr -d ' ')" 0
 is "libraries that aren't Apple's or its own" "$(otool -L "$app/DuoLight" | tail -n +2 | awk '{print $1}' | grep -vcE '^(/System/Library/|/usr/lib/)' || true)" 0
 [[ -z $bad ]] || { otool -L "$app/DuoLight"; exit 1; }

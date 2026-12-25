@@ -1,3 +1,4 @@
+// Modified for DuoLight on 24 December 2026. The changes are marked with "DuoLight".
 #include "Limelight-internal.h"
 
 #define FIRST_FRAME_TIMEOUT_SEC 10
