@@ -35,7 +35,8 @@ Everything works with the controller alone, and by touch. The hints on the scree
 | See the difference | X | the button of that name |
 | Move the line, zoom | right stick, triggers | drag, two fingers |
 | Back to the game | both middle buttons, or B | **Done** |
-| Leave the game running | from Tune, **Leave** | tap the game, then **Leave** |
+| Leave, and the game waits on the PC | from Tune, **Leave** | tap the game, then **Leave** |
+| Close a game on the PC | Y on the home screen, asks first | **Close it** |
 
 ### Six dials
 

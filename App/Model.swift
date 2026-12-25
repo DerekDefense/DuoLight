@@ -135,6 +135,17 @@ final class Model {
 
     func forget(_ pc: PC) { pcs.removeAll { $0.id == pc.id }; games[pc.id] = nil; answers[pc.id] = nil }
 
+    /// Closes the game that is running on the PC.
+    func quit(on pc: PC) {
+        guard var client = client(pc), let info = info(pc) else { return }
+        client.securePort = info.securePort
+        let asking = client
+        Task {
+            _ = await off { try asking.quit() }
+            check(pc)
+        }
+    }
+
     func wakeUp(_ pc: PC) {
         guard let client = client(pc) else { return }
         answers[pc.id] = .asking
