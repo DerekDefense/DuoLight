@@ -10,7 +10,7 @@ The owner asked for good reasons to trust both before they go on their devices. 
 
 | Part | State |
 | --- | --- |
-| 1. Sunshine's six fixes compared, its tests run, the App run green | compared, and nothing was lost except two of Sunshine's tests, which are in now. 357 of its tests pass on GitHub (DuoShine run 51780300592), 7 need hardware or Windows. App run 51773289824: three of four jobs green, the last is running |
+| 1. Sunshine's six fixes compared, its tests run, the App run green | compared, and nothing was lost except two of Sunshine's tests, which are in now. 357 of its tests pass on GitHub (DuoShine run 51780300592), 7 need hardware or Windows. App run 51773289824 is green |
 | 2. DuoLight's traffic, recorded on GitHub's Macs (`tools/traffic/`, workflow *Traffic*) | the first recording is running (run 51779602302), with ordinary Sunshine as the PC. The next uses DuoShine built for a Mac |
 | 3. DuoShine's traffic (`scripts/duoshine/record_traffic.sh` there) | recorded once; the check of it had a mistake of its own, mended. Running again (DuoShine run 51783033468) |
 | 4. `duoshine extras hdr` removed | done; an update takes the right away, tried in the container |
