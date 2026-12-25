@@ -12,14 +12,14 @@ It works with ordinary [Sunshine](https://github.com/LizardByte/Sunshine). With 
 
 ## From nothing to playing
 
-**You need** a Mac with Xcode 27.1, an iPhone Duo or iPad Pro with iOS 27.1, and a PC with Sunshine or DuoShine on the same network.
+**You need** an iPhone Duo or iPad Pro with iOS 27.1 or later, a Mac with Xcode to put DuoLight on it, and a PC with Sunshine or DuoShine on the same network.
 
-1. `git clone https://github.com/DerekDefense/DuoLight` and open `DuoLight.xcodeproj`.
-2. Click *DuoLight* at the top left, then *Signing & Capabilities*, and choose your team.
-3. Connect the device, choose it at the top, press ▶. Allow it on the device under *Settings, General, VPN & Device Management* the first time.
-4. Open DuoLight and let it use the local network. Your PC appears by itself. If it doesn't, **Add a PC** takes its address.
-5. Choose it and press **Pair**. Type the four digits on the PC: in DuoShine's panel, or at https://localhost:47990 under *PIN*.
-6. Choose a game.
+1. **With [DuoLoader](https://github.com/DerekDefense/DuoLoader)** (once version 1.0.0 is under [Releases](https://github.com/DerekDefense/DuoLight/releases)): connect the device to the Mac, paste `https://github.com/DerekDefense/DuoLight` into DuoLoader, choose the device, press **Install**. New versions then show up in its menu.
+   **Or from the source,** with Xcode 27.1: `git clone https://github.com/DerekDefense/DuoLight`, open `DuoLight.xcodeproj`, choose your team under *DuoLight, Signing & Capabilities*, choose the device at the top, press ▶.
+2. The first time with a free Apple account, allow it on the device under *Settings, General, VPN & Device Management*.
+3. Open DuoLight and let it use the local network. Your PC appears by itself. If it doesn't, **Add a PC** takes its address.
+4. Choose it and press **Pair**. Type the four digits on the PC: in DuoShine's panel, or at https://localhost:47990 under *PIN*.
+5. Choose a game.
 
 No PC near? **Try the picture** opens a built-in HDR scene with all the controls.
 

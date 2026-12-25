@@ -60,6 +60,7 @@ None of this was changed for you. On github.com, signed in:
 | Whom DuoLight talks to | On GitHub, in DuoLight: *Actions, Traffic, Run workflow*, and choose a device. It takes about 40 minutes once GitHub has a Mac free, and is given up if none is free within 15 minutes. Open the run and read the table |
 | Whom DuoShine talks to, whether it plays, and Sunshine's tests | In DuoShine: *Actions, SteamOS, Run workflow* |
 | That a DuoShine file is what GitHub built from the source | On any computer with [GitHub's `gh`](https://cli.github.com), beside the file: `gh attestation verify duoshine-steamos.tar.gz --repo DerekDefense/DuoShine` |
+| The same for DuoLight's IPA | `gh attestation verify DuoLight.ipa --repo DerekDefense/DuoLight` |
 | That the borrowed parts of DuoLight are the makers' own | On a Mac, in DuoLight's folder: `tools/compare_parts.sh` |
 | That installing, updating and uninstalling work as the README says, and the signatures are right | In DuoShine: *Actions, Published, Run workflow* |
 | Whether Sunshine has published a newer security fix | It is looked up every day, and you get a mail from GitHub if DuoShine lacks one |
