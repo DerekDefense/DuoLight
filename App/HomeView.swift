@@ -83,7 +83,7 @@ struct HomeView: View {
 
     private func top(narrow: Bool) -> some View {
         GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 10) {
+            HStack(spacing: narrow ? 8 : 10) {
                 if let pc {
                     Menu {
                         ForEach(model.pcs) { other in Button { chosenPC = other.id; chosen = 0 } label: { Label(other.name, systemImage: other.id == pc.id ? "checkmark" : "desktopcomputer") } }
@@ -93,15 +93,15 @@ struct HomeView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Circle().fill(dot(pc)).frame(width: 9, height: 9)
-                            Text(pc.name).fontWeight(.semibold).lineLimit(1)
+                            Text(pc.name).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.8)
                             if !narrow, model.info(pc)?.duoShine != nil { Text("DuoShine").font(.caption.weight(.medium)).foregroundStyle(.secondary) }
                             Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
                         }
-                        .padding(.horizontal, 16).frame(height: 44)
+                        .padding(.horizontal, narrow ? 14 : 16).frame(height: 44)
                     }
                     .glassEffect(.regular.interactive())
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Button { player.playSample() } label: { 
                     Group { if narrow { Image(systemName: "slider.horizontal.3").frame(width: 44) } else { Label("Try the picture", systemImage: "slider.horizontal.3").lineLimit(1).padding(.horizontal, 16) } }.frame(height: 44)
                 }.glassEffect(.regular.interactive()).accessibilityLabel("Try the picture")
