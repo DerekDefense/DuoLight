@@ -22,7 +22,7 @@ DuoShine on SteamOS hands games to Steam and can't close them. **Stop it here** 
 
 If another game is still running on the PC, DuoLight names it and asks before closing it.
 
-![The home screen](images/duo-home.jpg)
+<img src="images/duo-home-light.jpg" width="380" alt="The home screen in light mode"> <img src="images/duo-home-dark.jpg" width="380" alt="The home screen in dark mode">
 
 ## Tuning
 
@@ -49,7 +49,7 @@ The strip at the top shows what is received and displayed. Orange marks a value 
 
 The palette at the top of the home screen offers six colours. The page changes at once, and the icon on the Home Screen changes when you are done.
 
-![The six colours](images/duo-colours.jpg)
+<img src="images/duo-colours-light.jpg" width="380" alt="Choosing one of the six colours, in light mode"> <img src="images/duo-colours-dark.jpg" width="380" alt="The same in dark mode">
 
 Each colour has a light and a dark side, and follows the device's appearance. A game with a picture of its own colours the page instead. Over a running game, everything stays dark glass.
 

@@ -9,6 +9,12 @@
 
 ![The six dials over a running game](docs/images/duo-tune.jpg)
 
+<p align="center">
+  <img src="docs/images/duo-home-light.jpg" width="32%" alt="The home screen in light mode">
+  <img src="docs/images/duo-home-dark.jpg" width="32%" alt="The home screen in dark mode">
+  <img src="docs/images/duo-colours-light.jpg" width="32%" alt="Choosing one of six colours">
+</p>
+
 DuoLight is a game streaming client for [Sunshine](https://github.com/LizardByte/Sunshine), built on the streaming engine of [Moonlight](https://moonlight-stream.org). Its interface is native, made with Liquid Glass for folding and large screens.
 
 <sub>Screenshots show the built-in sample scene on Apple's simulators.</sub>
