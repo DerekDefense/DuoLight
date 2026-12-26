@@ -35,16 +35,17 @@ cd Kit && swift build && swift test
 | *App* | builds the IPA on every change. By hand, it photographs the chosen screens on a simulator, and `tools/log.sh FOLDER` fetches the pictures |
 | *Fold* | folds a simulated iPhone Duo during a game |
 | *Traffic* | uses the app on a simulator, records all network traffic, and fails if anything goes to an unexpected address. Runs when the network code changes, or by hand |
-| *Release* | attests and publishes the IPA that *App* built from the same source, or builds it. Started by hand |
+| *Release* | attests the IPA that *App* built from the same source, or builds it, and prepares a release as a draft. Started by hand |
 
 Macs with Xcode 27 are scarce. Add `[skip ci]` to commits that only change documentation, and when `main` receives what a branch has already built. GitHub gives up a job that has waited 15 minutes for a Mac; re-run it then.
 
 ## Publishing a release
 
 1. Update [CHANGELOG.md](../CHANGELOG.md), and `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project.
-2. Run *Actions, Release* with the new number and a short summary. It works from the default branch, tags the commit and publishes `DuoLight.ipa`, which DuoLoader offers as an update.
+2. Run *Actions, Release* with the new number and a short summary. It works from `main`, lists the IPA in `checksums.txt`, has GitHub attest both, and puts them into a draft that only the repository's owner sees. Its summary ends with the command for the next step.
+3. On the computer that has the key: `~/DuoSign/sign DuoLight 1.2.0 1a2b3c4`. The last word is the commit that was meant to be released. This tool is [part of DuoLoader](https://github.com/DerekDefense/DuoLoader/blob/main/docs/development.md#publishing-a-release). It checks GitHub's proof that every file was built from that commit, signs `checksums.txt` and publishes the draft. DuoLoader then offers it as an update.
 
-A number is used once, and a published release is never changed.
+Only sign a release that you expect, with a commit that you know from elsewhere than its release page. Until it is published, a number can be prepared again. After that it is used up, and the release is never changed.
 
 ## Design decisions
 

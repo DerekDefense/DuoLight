@@ -5,7 +5,7 @@
 - DuoLight has no accounts, no analytics, no advertising and no update check.
 - It connects only to PCs on your network that you choose.
 - It asks for one permission: access to the local network.
-- Releases are built by GitHub from the public source and signed there.
+- Releases are built by GitHub from the public source. After version 1.1.0, they are also signed by their maker, with a key that isn't on GitHub, and DuoLoader installs only those.
 
 DuoLight is young, and few people have reviewed its code. The points under [What has not been verified](#what-has-not-been-verified) are open.
 
@@ -45,6 +45,16 @@ On a real device, *Settings, Privacy & Security, App Privacy Report* shows the n
 Every file taken from other projects is compared with the original by `tools/compare_parts.sh`. Apart from the [documented changes](../THIRD-PARTY.md#changes-to-moonlight-common-c), they are identical.
 
 ## Verifying a release
+
+DuoLoader does this for you from its version 1.3.0. To do it yourself, for a release after 1.1.0, download `DuoLight.ipa`, `checksums.txt` and `checksums.txt.sig` into one folder. In Terminal, in that folder:
+
+```bash
+echo 'DerekDefense KEY' >allowed
+ssh-keygen -Y verify -f allowed -I DerekDefense -n duo-release -s checksums.txt.sig <checksums.txt
+shasum -a 256 -c checksums.txt
+```
+
+The first answer has to be *Good "duo-release" signature for DerekDefense*, the second *DuoLight.ipa: OK*. The same key signs [DuoLoader](https://github.com/DerekDefense/DuoLoader) and [DuoShine](https://github.com/DerekDefense/DuoShine).
 
 With [GitHub's CLI](https://cli.github.com), this confirms that a file was built by this repository's release workflow:
 

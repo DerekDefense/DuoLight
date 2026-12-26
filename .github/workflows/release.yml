@@ -1,8 +1,9 @@
 name: Release
 
-# Publishes a numbered DuoLight.ipa for DuoLoader, or anything else that signs an IPA with your own Apple account. Only this
-# publishes, and only when someone starts it by hand: Actions, Release, Run workflow. A number is used once.
-# The IPA is the one that the App workflow built from the same source.
+# Prepares a numbered DuoLight.ipa for DuoLoader, or anything else that signs an IPA with your own Apple account. Started by hand:
+# Actions, Release, Run workflow. The IPA is the one that the App workflow built from the same source. The result is a draft that
+# nobody else sees. `sign`, on the Mac of the person who has the key, checks where it comes from, signs it and publishes it
+# (docs/development.md). Until then a number can be prepared again.
 on:
   workflow_dispatch:
     inputs:
@@ -74,14 +75,17 @@ jobs:
     steps:
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
         with: { name: DuoLight, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
+      - run: |
+          { echo "# DuoLight $VERSION"; echo "# made from $GITHUB_SHA"; sha256sum DuoLight.ipa; } >checksums.txt; cat checksums.txt
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
-        with: { subject-path: DuoLight.ipa }
+        with: { subject-path: "DuoLight.ipa, checksums.txt" }
       - run: |
           {
             printf '%s\n\n' "$CHANGES"
             echo "**For** iPhone and iPad with iOS or iPadOS 27.1 or later."
             printf '\n**To install:** paste `https://github.com/%s` into DuoLoader on your Mac, choose your devices, and press Install. The file is unsigned, so it is signed with your own Apple account on the way. It cannot be opened on the iPhone itself.\n\n' "$GITHUB_REPOSITORY"
-            printf 'Made from the source at %s, in [this run](%s/%s/actions/runs/%s). To check that the file was published here:\n\n```bash\ngh attestation verify DuoLight.ipa --repo %s\n```\n\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$RUN" "$GITHUB_REPOSITORY"
-            echo '```'; sha256sum DuoLight.ipa; echo '```'
+            printf 'Made from the source at %s, in [this run](%s/%s/actions/runs/%s). `checksums.txt` is signed by its maker: see [Verifying a release](https://github.com/%s/blob/main/docs/security.md#verifying-a-release).\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$RUN" "$GITHUB_REPOSITORY"
           } >notes.md
-          gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "DuoLight $VERSION" --notes-file notes.md DuoLight.ipa
+          [[ $(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null) != true ]] || gh release delete "v$VERSION" --yes # an earlier draft of this number
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "DuoLight $VERSION" --notes-file notes.md DuoLight.ipa checksums.txt
+          printf 'The draft is ready. To sign and publish it:\n\n```bash\n~/DuoSign/sign DuoLight %s %s\n```\n' "$VERSION" "${GITHUB_SHA:0:7}" | tee -a "$GITHUB_STEP_SUMMARY"
