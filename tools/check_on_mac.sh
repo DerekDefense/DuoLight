@@ -3,6 +3,7 @@
 #   tools/pictures_from_log.py LOG FOLDER
 #   check_on_mac.sh compile            builds for real devices
 #   check_on_mac.sh look "DEVICE" STAGES...   photographs the app's screens on a simulator
+# A stage can say more: home@light, home@dark:blue (with a colour), home@light:mint+pictures (games have pictures of their own)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # seconds, command: macOS has no `timeout`
@@ -47,12 +48,14 @@ xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/DuoLight
 screens=$(xcrun simctl io "$id" enumerate | awk '/UUID:/ {id = $2} /Display class: 0/ {print id}')
 say "screens: $(echo $screens)"
 short=$(tr -dc 'A-Za-z' <<<"$device")
-for stage in "$@"; do
+for wanted in "$@"; do
+	IFS='@:+' read -r stage look shade pictures <<<"$wanted"; name=$short-$(tr '@:+' '---' <<<"$wanted")
+	limit 30 xcrun simctl ui "$id" appearance "${look:-dark}"
 	limit 60 xcrun simctl terminate "$id" com.derekdefense.duolight >/dev/null 2>&1
-	limit 120 xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.err" "$id" com.derekdefense.duolight -stage "$stage" || { say "couldn't open $stage"; continue; }
+	limit 120 xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.err" "$id" com.derekdefense.duolight -stage "$stage" ${shade:+-shade "$shade"} ${pictures:+-pictures YES} || { say "couldn't open $wanted"; continue; }
 	[[ $stage == checks ]] && sleep 45 || sleep 12
-	say "opened $stage"
-	n=1; for s in $screens; do picture "$id" "$s" "$short-$stage-$n"; n=$((n + 1)); done
+	say "opened $wanted"
+	n=1; for s in $screens; do picture "$id" "$s" "$name-$n"; n=$((n + 1)); done
 	grep -E 'CHECK|SCREEN|ASKING|Fatal|error' app.log app.err | cut -c1-300 | head -20
 done
 crash=$(ls -t ~/Library/Logs/DiagnosticReports/DuoLight* 2>/dev/null | head -1)

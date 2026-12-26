@@ -251,6 +251,7 @@ struct DialFace: View {
     let choose: () -> Void, turn: (Setting) -> Void
     var more: (() -> Void)? = nil
     @State private var grabbed: Double?
+    @Environment(\.shade) private var shade
 
     var body: some View {
         let position = info.position(value)
@@ -275,7 +276,7 @@ struct DialFace: View {
         .padding(.vertical, large ? 12 : 8).padding(.horizontal, 4)
         .frame(maxWidth: .infinity)
         .contentShape(.rect(cornerRadius: 22))
-        .glassEffect(focused ? .regular.tint(.duo.opacity(0.75)).interactive() : .regular.interactive(), in: .rect(cornerRadius: 22))
+        .glassEffect(focused ? .regular.tint(shade.button.opacity(0.75)).interactive() : .regular.interactive(), in: .rect(cornerRadius: 22))
         .overlay { RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(focused ? 0.9 : 0), lineWidth: 2) }
         .animation(.smooth(duration: 0.18), value: position)
         .gesture(DragGesture(minimumDistance: 4).onChanged { drag in

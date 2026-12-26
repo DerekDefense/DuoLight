@@ -34,11 +34,13 @@ jobs:
       matrix:
         include:
           - device: iPhone Duo
-            stages: home tune compare
+            stages: home@light home@dark home@light:sunset+pictures home@dark:sunset+pictures colours@light colours@dark tune@light compare
           - device: iPhone Duo
-            stages: table tabletune pair first close closesteam about licences
+            stages: table tabletune@light pair@light pair@dark first close@light closesteam about@light about@dark licences
           - device: iPad Pro 13-inch (M5)
-            stages: home tune compare display about licences close closesteam
+            stages: home@light home@dark home@light:sunset+pictures tune@light compare display about@light colours@light licences close@light closesteam
+          - device: iPhone Duo
+            stages: home@light:blue home@dark:blue home@light:violet home@dark:violet home@light:mint home@dark:mint home@light:graphite home@dark:graphite home@light:dusk home@dark:dusk
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
