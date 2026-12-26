@@ -21,7 +21,7 @@ final class MainWindow: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = Front(rootView: AnyView(RootView().environment(Model.shared).environment(Model.shared.player).preferredColorScheme(.dark)))
+        window.rootViewController = Front(rootView: AnyView(RootView().environment(Model.shared).environment(Model.shared.player).tint(.duo).preferredColorScheme(.dark)))
         window.backgroundColor = .black
         window.makeKeyAndVisible()
         self.window = window
@@ -65,7 +65,7 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         if let best = screen.availableModes.max(by: { area($0) < area($1) }), area(best) > area(screen.currentMode) { screen.currentMode = best }
         screen.overscanCompensation = .none
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: BigDisplayView().environment(Model.shared).environment(Model.shared.player).preferredColorScheme(.dark))
+        window.rootViewController = UIHostingController(rootView: BigDisplayView().environment(Model.shared).environment(Model.shared.player).tint(.duo).preferredColorScheme(.dark))
         window.isHidden = false
         self.window = window
         Model.shared.bigDisplay = true

@@ -70,7 +70,7 @@ struct HomeView: View {
                     .transition(.opacity)
                     .blur(radius: model.pictures[model.key(pc, games[chosen])] == nil ? 0 : 50, opaque: true)
                     .scaleEffect(1.3)
-            } else { Cover(game: Game(id: 7, name: "DuoLight"), image: nil, letters: false) }
+            } else { Cover(game: Game(id: 7, name: "DuoLight"), image: nil, letters: false, mood: 0) }
             LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.1), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
         }
         .ignoresSafeArea()
@@ -221,13 +221,14 @@ struct HomeView: View {
 /// A game's picture, or one drawn from its name when the PC has none.
 struct Cover: View {
     let game: Game, image: UIImage?, letters: Bool
+    var mood: Int? = nil
 
-    /// Dark, middle and light of one mood each, so that made-up covers look well beside each other and beside real ones.
+    /// Dark, middle and light of one mood each, all relatives of the icon's blue, so that made-up covers look well beside each other and beside real ones.
     private static let moods: [(SIMD3<Double>, SIMD3<Double>, SIMD3<Double>)] = [
-        ([0.05, 0.08, 0.25], [0.18, 0.27, 0.62], [0.45, 0.68, 0.95]), ([0.22, 0.05, 0.08], [0.70, 0.24, 0.16], [0.98, 0.68, 0.36]),
-        ([0.02, 0.14, 0.14], [0.08, 0.40, 0.38], [0.52, 0.84, 0.66]), ([0.14, 0.05, 0.24], [0.44, 0.20, 0.60], [0.90, 0.54, 0.76]),
-        ([0.02, 0.12, 0.22], [0.05, 0.42, 0.58], [0.48, 0.86, 0.88]), ([0.22, 0.04, 0.16], [0.68, 0.18, 0.40], [0.98, 0.62, 0.58]),
-        ([0.16, 0.11, 0.08], [0.56, 0.40, 0.26], [0.94, 0.80, 0.58]), ([0.07, 0.09, 0.13], [0.28, 0.35, 0.46], [0.70, 0.78, 0.88]),
+        ([0.01, 0.07, 0.30], [0.05, 0.34, 0.95], [0.30, 0.70, 1.00]), ([0.05, 0.06, 0.30], [0.25, 0.27, 0.86], [0.58, 0.66, 1.00]),
+        ([0.00, 0.13, 0.24], [0.02, 0.48, 0.74], [0.45, 0.88, 0.98]), ([0.02, 0.05, 0.22], [0.08, 0.22, 0.66], [0.38, 0.60, 0.98]),
+        ([0.00, 0.14, 0.20], [0.03, 0.46, 0.56], [0.52, 0.90, 0.88]), ([0.09, 0.05, 0.28], [0.38, 0.27, 0.84], [0.72, 0.68, 1.00]),
+        ([0.05, 0.09, 0.18], [0.26, 0.40, 0.62], [0.72, 0.84, 0.98]), ([0.00, 0.09, 0.26], [0.06, 0.40, 0.84], [0.62, 0.86, 1.00]),
     ]
     private static func colour(_ c: SIMD3<Double>) -> Color { Color(red: c.x, green: c.y, blue: c.z) }
     private var number: Int { Int(game.name.unicodeScalars.reduce(UInt32(2166136261)) { ($0 ^ $1.value) &* 16777619 } >> 8) }
@@ -236,7 +237,7 @@ struct Cover: View {
         if let image, image.size.height > image.size.width { Image(uiImage: image).resizable().scaledToFill() }
         else {
             GeometryReader { g in
-                let mood = Self.moods[(number + 5) % Self.moods.count], lean = Float(number / 8 % 100) / 100
+                let mood = Self.moods[(mood ?? number + 5) % Self.moods.count], lean = Float(number / 8 % 100) / 100
                 let dark = Self.colour(mood.0), middle = Self.colour(mood.1), light = Self.colour(mood.2)
                 MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.45], [0.25 + lean * 0.5, 0.35 + lean * 0.15], [1, 0.5], [0, 1], [0.5, 1], [1, 1]],
                              colors: [middle, light, middle, dark, middle, dark, dark, dark, .black])
@@ -305,6 +306,11 @@ struct SmallButton: View {
     }
 }
 
+extension ShapeStyle where Self == Color {
+    /// The blue of the icon, a little lighter, so that white words on it are easy to read.
+    static var duo: Color { Color(.displayP3, red: 0.08, green: 0.40, blue: 1) }
+}
+
 struct BigButton: View {
     let title: String, symbol: String, action: () -> Void
     @Environment(Model.self) private var model
@@ -317,7 +323,7 @@ struct BigButton: View {
             }
             .font(.title3.weight(.semibold)).lineLimit(1).fixedSize().padding(.horizontal, 14).padding(.vertical, 4)
         }
-        .buttonStyle(.glassProminent).controlSize(.large).tint(.white.opacity(0.92)).foregroundStyle(.black)
+        .buttonStyle(.glassProminent).controlSize(.large).tint(.duo).foregroundStyle(.white)
     }
 }
 
