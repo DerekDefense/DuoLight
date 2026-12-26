@@ -117,20 +117,15 @@ struct ShadeIcon: View {
 
 /// Choosing the colour. The page behind changes at once, and the icon when this is closed.
 struct ColourView: View {
-    @AppStorage("shade") private var shade = Shade.sunset
+    @AppStorage("shade") private var stored = Shade.sunset
+    @Environment(\.shade) private var shade
     @Environment(\.dismiss) private var dismiss
     var body: some View {
         NavigationStack {
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 20) {
                     ForEach(Shade.allCases) { one in
-                        Button { shade = one } label: {
-                            VStack(spacing: 8) {
-                                ShadeIcon(shade: one).frame(width: 76)
-                                    .padding(5).overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(one == shade ? AnyShapeStyle(shade.accent) : AnyShapeStyle(.clear), lineWidth: 3) }
-                                Text(one.name).font(.subheadline.weight(one == shade ? .semibold : .regular))
-                            }.frame(maxWidth: .infinity).contentShape(.rect)
-                        }
+                        Button { stored = one } label: { Tile(shade: one, isChosen: one == shade) }
                         .buttonStyle(.plain).accessibilityAddTraits(one == shade ? .isSelected : [])
                     }
                 }
@@ -142,6 +137,17 @@ struct ColourView: View {
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
         .presentationDetents([.medium, .large])
-        .onDisappear { shade.wear() }
+        .onDisappear { stored.wear() }
+    }
+
+    private struct Tile: View {
+        let shade: Shade, isChosen: Bool
+        var body: some View {
+            VStack(spacing: 8) {
+                ShadeIcon(shade: shade).frame(width: 76)
+                    .padding(5).overlay { RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(isChosen ? AnyShapeStyle(shade.accent) : AnyShapeStyle(.clear), lineWidth: 3) }
+                Text(shade.name).font(.subheadline.weight(isChosen ? .semibold : .regular))
+            }.frame(maxWidth: .infinity).contentShape(.rect)
+        }
     }
 }
