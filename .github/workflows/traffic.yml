@@ -1,9 +1,10 @@
 name: Traffic
 
 # Records whom DuoLight talks to while it is used, on the simulated iPhone Duo and iPad Pro. The answer is in each run's summary.
+# Everything that talks to the network is in Kit.
 on:
   push:
-    paths: ["App/**", "Kit/**", "DuoLight*", "tools/traffic/**", ".github/workflows/traffic.yml"]
+    paths: ["Kit/**", "DuoLight-Info.plist", "tools/traffic/**", ".github/workflows/traffic.yml"]
   workflow_dispatch:
     inputs:
       device:

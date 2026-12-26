@@ -1,9 +1,9 @@
 #!/bin/bash
-# Runs on a GitHub Mac. Everything it finds goes into the log, pictures included, because the log can be read from anywhere:
-#   tools/pictures_from_log.py LOG FOLDER
-#   check_on_mac.sh compile            builds for real devices
-#   check_on_mac.sh look "DEVICE" STAGES...   photographs the app's screens on a simulator
-# A stage can say more: home@light, home@dark:blue (with a colour), home@light:mint+pictures (games have pictures of their own)
+# Photographs DuoLight's screens on a simulator, on a GitHub Mac (Actions, App, Run workflow). The pictures go into the log, because
+# the log can be read from anywhere: tools/log.sh FOLDER
+#   tools/check_on_mac.sh "DEVICE" STAGES...
+# A stage is a screen of `Staging` in App/Model.swift, and can say more: home@light, home@dark:blue (with a colour),
+# home@light:mint+pictures (games have pictures of their own)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # seconds, command: macOS has no `timeout`
@@ -25,18 +25,7 @@ picture() { # simulator, display, name
 	say "picture $3"
 }
 
-if [[ $1 == compile ]]; then
-	grep -h -A24 'struct ReservedRegion ' "$(xcrun --sdk iphoneos --show-sdk-path)"/System/Library/Frameworks/SwiftUICore.framework/Modules/SwiftUICore.swiftmodule/arm64e-apple-ios.swiftinterface | grep var
-	echo "--- ways to fold a simulated Duo?"
-	ls "$(xcode-select -p)/Applications" "$(xcode-select -p)/usr/bin" | grep -iE 'app$|sim|device|hub' | tr '\n' ' '; echo
-	limit 20 xcrun simctl help 2>&1 | grep -iE '^\s+[a-z_]+' | cut -c1-110
-	limit 20 xcrun simctl help ui 2>&1 | head -40
-	limit 20 xcrun simctl help io 2>&1 | head -40
-	build 'generic/platform=iOS'
-	exit
-fi
-
-device=$2; shift 2
+device=$1; shift
 id=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 print([d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"] == sys.argv[1]][-1])' "$device")

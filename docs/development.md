@@ -32,17 +32,17 @@ cd Kit && swift build && swift test
 
 | Workflow | What it does |
 | --- | --- |
-| *App* | builds for devices and photographs the screens on simulators. `tools/log.sh FOLDER` fetches the pictures |
+| *App* | builds the IPA on every change. By hand, it photographs the chosen screens on a simulator, and `tools/log.sh FOLDER` fetches the pictures |
 | *Fold* | folds a simulated iPhone Duo during a game |
-| *Traffic* | uses the app on a simulator, records all network traffic, and fails if anything goes to an unexpected address |
-| *Release* | builds, checks, attests and publishes the IPA. Started by hand |
+| *Traffic* | uses the app on a simulator, records all network traffic, and fails if anything goes to an unexpected address. Runs when the network code changes, or by hand |
+| *Release* | attests and publishes the IPA that *App* built from the same source, or builds it. Started by hand |
 
-Add `[skip ci]` to commits that only change documentation. GitHub gives up a job that has waited 15 minutes for a Mac; re-run it then.
+Macs with Xcode 27 are scarce. Add `[skip ci]` to commits that only change documentation, and when `main` receives what a branch has already built. GitHub gives up a job that has waited 15 minutes for a Mac; re-run it then.
 
 ## Publishing a release
 
-1. Update [CHANGELOG.md](../CHANGELOG.md) and the version in the Xcode project.
-2. Run *Actions, Release* with the new number and a short summary. It builds from the default branch, tags the commit and publishes `DuoLight.ipa`, which DuoLoader offers as an update.
+1. Update [CHANGELOG.md](../CHANGELOG.md), and `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project.
+2. Run *Actions, Release* with the new number and a short summary. It works from the default branch, tags the commit and publishes `DuoLight.ipa`, which DuoLoader offers as an update.
 
 A number is used once, and a published release is never changed.
 
