@@ -46,6 +46,10 @@ for wanted in "$@"; do
 	say "opened $wanted"
 	n=1; for s in $screens; do picture "$id" "$s" "$name-$n"; n=$((n + 1)); done
 	grep -E 'CHECK|SCREEN|ASKING|Fatal|error' app.log app.err | cut -c1-300 | head -20
+	if [[ $stage == wear ]]; then # the icon on the Home Screen
+		limit 60 xcrun simctl terminate "$id" com.derekdefense.duolight >/dev/null 2>&1; sleep 4
+		n=1; for s in $screens; do picture "$id" "$s" "$name-icon-$n"; n=$((n + 1)); done
+	fi
 done
 crash=$(ls -t ~/Library/Logs/DiagnosticReports/DuoLight* 2>/dev/null | head -1)
 [[ -z $crash ]] || { say "it crashed"; head -c 6000 "$crash"; }

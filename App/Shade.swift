@@ -50,7 +50,10 @@ enum Shade: String, CaseIterable, Identifiable {
     @MainActor func wear() {
         let app = UIApplication.shared
         guard app.supportsAlternateIcons, app.alternateIconName != icon else { return }
-        Task { do { try await app.setAlternateIconName(icon) } catch { Log.shared.add("The icon stayed as it was: \(error.localizedDescription)") } }
+        Task {
+            do { try await app.setAlternateIconName(icon) } catch { Log.shared.add("The icon stayed as it was: \(error.localizedDescription)"); if Staging.isOn { print("CHECK icon:", error) } }
+            if Staging.isOn { print("CHECK icon: iOS uses \(app.alternateIconName ?? "the app's own")") }
+        }
     }
 }
 

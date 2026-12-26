@@ -204,7 +204,7 @@ final class Model {
     }
 }
 
-/// `-stage home|pair|play|tune|compare|table|about|colours|licences|checks` (or `recolour`: another colour while choosing; `wear`: puts the chosen icon on; `display`: an iPad while a big display has the game; `first`: a PC that never answers; `close`, `closesteam`: another game is in the way) shows a screen without a PC, for taking pictures on a simulator.
+/// `-stage home|pair|play|tune|compare|table|about|colours|licences|checks` (or `recolour`: another colour while choosing; `wear`: closes the choice, which changes the icon; `display`: an iPad while a big display has the game; `first`: a PC that never answers; `close`, `closesteam`: another game is in the way) shows a screen without a PC, for taking pictures on a simulator.
 /// `-shade blue` chooses the colour, and `-pictures YES` gives some games a picture of their own.
 enum Staging {
     static let name: String? = UserDefaults.standard.string(forKey: "stage")

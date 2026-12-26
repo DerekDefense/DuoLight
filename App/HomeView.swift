@@ -60,7 +60,7 @@ struct HomeView: View {
             case .colours: ColourView()
             }
         }
-        .onAppear { if ["checks", "about", "licences"].contains(Staging.name) { sheet = .about }; if Staging.name == "colours" { sheet = .colours }; if Staging.name == "recolour" { sheet = .colours; Task { try? await Task.sleep(for: .seconds(5)); shade = .mint } }; if Staging.name == "wear" { shade.wear() } }
+        .onAppear { if ["checks", "about", "licences"].contains(Staging.name) { sheet = .about }; if Staging.name == "colours" { sheet = .colours }; if Staging.name == "recolour" { sheet = .colours; Task { try? await Task.sleep(for: .seconds(5)); shade = .mint } }; if Staging.name == "wear" { sheet = .colours; Task { try? await Task.sleep(for: .seconds(4)); sheet = nil } } }
     }
 
     // MARK: Parts
