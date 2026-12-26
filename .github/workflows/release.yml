@@ -81,7 +81,7 @@ jobs:
             printf '%s\n\n' "$CHANGES"
             echo "**For** iPhone and iPad with iOS or iPadOS 27.1 or later."
             printf '\n**To install:** paste `https://github.com/%s` into DuoLoader on your Mac, choose your devices, and press Install. The file is unsigned, so it is signed with your own Apple account on the way. It cannot be opened on the iPhone itself.\n\n' "$GITHUB_REPOSITORY"
-            printf 'Built from %s in [this run](%s/%s/actions/runs/%s). To check that the file was published here:\n\n```bash\ngh attestation verify DuoLight.ipa --repo %s\n```\n\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$RUN" "$GITHUB_REPOSITORY"
+            printf 'Made from the source at %s, in [this run](%s/%s/actions/runs/%s). To check that the file was published here:\n\n```bash\ngh attestation verify DuoLight.ipa --repo %s\n```\n\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$RUN" "$GITHUB_REPOSITORY"
             echo '```'; sha256sum DuoLight.ipa; echo '```'
           } >notes.md
           gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "DuoLight $VERSION" --notes-file notes.md DuoLight.ipa

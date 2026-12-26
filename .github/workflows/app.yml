@@ -18,7 +18,7 @@ on:
         default: home@light home@dark tune@light pair@light
 
 concurrency:
-  group: app-${{ github.ref }}-${{ github.event_name }}
+  group: app-${{ github.ref }}-${{ github.event_name }}-${{ inputs.device }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
