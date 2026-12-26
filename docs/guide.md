@@ -14,6 +14,7 @@ Everything works with a controller alone, and by touch. Hints on the screen show
 | See the difference | X | the button of that name |
 | Move the dividing line, zoom | right stick or D-pad, triggers | drag, two fingers |
 | Back to the game | both middle buttons, or B | **Done** |
+| Choose a colour | up on the home screen, then left and right | the palette at the top |
 | Leave the game running on the PC | **Leave** in Tune | tap the game, then **Leave** |
 | Close a game on the PC | Y on the home screen | **Close it** |
 
@@ -43,6 +44,16 @@ A dividing line shows the picture before a change on one side and after it on th
 ### The status strip
 
 The strip at the top shows what is received and displayed. Orange marks a value that differs from the one requested, and the setting explains why.
+
+## Colour and icon
+
+The palette at the top of the home screen offers six colours. The page changes at once, and the icon on the Home Screen changes when you are done.
+
+![The six colours](images/duo-colours.jpg)
+
+Each colour has a light and a dark side, and follows the device's appearance. A game with a picture of its own colours the page instead. Over a running game, everything stays dark glass.
+
+If DuoLoader gave DuoLight another icon, that one stays.
 
 ## iPhone Duo
 

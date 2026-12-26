@@ -22,6 +22,7 @@ DuoLight is a game streaming client for [Sunshine](https://github.com/LizardByte
 - **Made for iPhone Duo:** fold and unfold in the middle of a game. Half folded, the game is above and the controls, a touchpad or a magnified part of the game are below.
 - **External displays on iPad:** the game moves to the display at its own size, frame rate and HDR, and the iPad becomes the control panel.
 - **Controllers:** the whole app can be used with a controller. Rumble, adaptive triggers, motion, touchpad and lights are supported.
+- **Your colour:** six to choose from, for the app and its icon, each with a light and a dark side.
 - **Private:** no accounts, no analytics. DuoLight talks only to your PC. See [Security and privacy](docs/security.md).
 
 ## Project status
