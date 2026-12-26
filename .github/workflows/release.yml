@@ -88,4 +88,4 @@ jobs:
           } >notes.md
           [[ $(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null) != true ]] || gh release delete "v$VERSION" --yes # an earlier draft of this number
           gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "DuoLight $VERSION" --notes-file notes.md DuoLight.ipa checksums.txt
-          printf 'The draft is ready. To sign and publish it:\n\n```bash\n~/DuoSign/sign DuoLight %s %s\n```\n' "$VERSION" "${GITHUB_SHA:0:7}" | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'DuoLight %s waits in DuoSign to be signed and published. Made from %s.\n' "$VERSION" "${GITHUB_SHA:0:7}" | tee -a "$GITHUB_STEP_SUMMARY"
