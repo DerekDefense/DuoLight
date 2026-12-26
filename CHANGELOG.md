@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.2 (unreleased)
+## 1.0.2 (26 December 2026)
 
 - Added the licences of all included software to the app, under *About this device, Licences*, with the version and a link to the source code.
 - Fixed: a PC that didn't answer at once when it was found stayed missing until the app was opened again.

@@ -22,12 +22,12 @@ A test on GitHub's Macs uses the app on a simulator, records every packet of the
 | the local network | search for PCs (Bonjour, sent by iOS) | UDP 5353 |
 | the local network | *Wake it* wakes a sleeping PC, only when pressed | UDP |
 
-| Recording | Result |
+| Recording of version 1.0.2 | Result |
 | --- | --- |
-| iPad Pro simulator ([run 51844757509](https://github.com/DerekDefense/DuoLight/actions/runs/51844757509)): first start, pairing, playing, all dials, leaving, background, idle | complete, nothing else contacted |
-| iPhone Duo simulator ([run 51849904629](https://github.com/DerekDefense/DuoLight/actions/runs/51849904629)): the same, and folding during a game | complete, nothing else contacted |
+| iPad Pro simulator ([run 51858008741](https://github.com/DerekDefense/DuoLight/actions/runs/51858008741)): first start, pairing, playing, all dials, leaving, background, idle | nothing else contacted |
+| iPhone Duo simulator ([run 51862823736](https://github.com/DerekDefense/DuoLight/actions/runs/51862823736)): the same, and folding during a game | nothing else contacted |
 
-No packet was lost in either recording. Both runs are marked as failed for other reasons: in the first, the test script for the iPhone Duo stopped early, and in the second, the PC had to be added by its address (fixed in 1.0.2).
+No packet was lost in either recording.
 
 On a real device, *Settings, Privacy & Security, App Privacy Report* shows the network activity of every app.
 
