@@ -2,7 +2,7 @@ name: Release
 
 # Publishes a numbered DuoLight.ipa for DuoLoader, or anything else that signs an IPA with your own Apple account. Only this
 # publishes, and only when someone starts it by hand: Actions, Release, Run workflow. A number is used once.
-# A change to how the IPA is made builds one as a trial and publishes nothing.
+# The IPA is the one that the App workflow built from the same source.
 on:
   workflow_dispatch:
     inputs:
@@ -12,11 +12,9 @@ on:
       changes:
         description: "What is new, in a sentence or two"
         required: true
-  push:
-    paths: [tools/make_ipa.sh, .github/workflows/release.yml]
 
 concurrency:
-  group: release-${{ github.event_name }}
+  group: release
   cancel-in-progress: false
 
 permissions:
@@ -24,53 +22,58 @@ permissions:
 
 jobs:
   number:
-    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
+    outputs:
+      run: ${{ steps.built.outputs.run }}
+    permissions:
+      contents: read
+      actions: read
     env:
       VERSION: ${{ inputs.version }}
       DEFAULT: ${{ github.event.repository.default_branch }}
       GH_TOKEN: ${{ github.token }}
     steps:
-      - run: |
-          [[ $GITHUB_REF == "refs/heads/$DEFAULT" ]] || { echo "::error::Releases are made from $DEFAULT."; exit 1; }
-          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::A version looks like this: 1.0.1"; exit 1; }
-          before=$(gh api "repos/$GITHUB_REPOSITORY/tags?per_page=100" -q '.[].name' | sed -nE 's/^v([0-9]+\.[0-9]+\.[0-9]+)$/\1/p')
-          [[ $(printf '%s\n' $before "$VERSION" | sort -V | tail -1) == "$VERSION" ]] && ! grep -qxF "$VERSION" <<<"$before" || { echo "::error::$VERSION isn't newer than what is published:" $before; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: tools/number.sh
+      - id: built
+        run: run=$(tools/built.sh); echo "built in run ${run:-none yet}"; echo "run=$run" >>"$GITHUB_OUTPUT"
 
-  # GitHub gives this up if no Mac is free within 15 minutes. Then run it again.
+  # Only if that hasn't happened yet. GitHub gives this up if no Mac is free within 15 minutes. Then run it again.
   build:
     needs: number
-    if: ${{ !cancelled() && needs.number.result != 'failure' }}
+    if: needs.number.outputs.run == ''
     runs-on: xcode-27
     timeout-minutes: 30
-    env:
-      VERSION: ${{ inputs.version || '0.0.1' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: tools/make_ipa.sh "$VERSION" "$GITHUB_RUN_NUMBER"
+      - run: tools/make_ipa.sh
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with: { name: DuoLight, path: DuoLight.ipa, if-no-files-found: error }
 
   publish:
     needs: [number, build]
-    if: github.event_name == 'workflow_dispatch'
+    if: ${{ !cancelled() && needs.number.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     permissions:
       contents: write
+      actions: read
       id-token: write
       attestations: write
     env:
       VERSION: ${{ inputs.version }}
       CHANGES: ${{ inputs.changes }}
+      RUN: ${{ needs.number.outputs.run || github.run_id }}
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
-        with: { name: DuoLight }
+        with: { name: DuoLight, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
         with: { subject-path: DuoLight.ipa }
       - run: |
@@ -78,7 +81,7 @@ jobs:
             printf '%s\n\n' "$CHANGES"
             echo "**For** iPhone and iPad with iOS or iPadOS 27.1 or later."
             printf '\n**To install:** paste `https://github.com/%s` into DuoLoader on your Mac, choose your devices, and press Install. The file is unsigned, so it is signed with your own Apple account on the way. It cannot be opened on the iPhone itself.\n\n' "$GITHUB_REPOSITORY"
-            printf 'Built from %s in [this run](%s/%s/actions/runs/%s). To check that the file came out of it:\n\n```bash\ngh attestation verify DuoLight.ipa --repo %s\n```\n\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_REPOSITORY"
+            printf 'Made from the source at %s, in [this run](%s/%s/actions/runs/%s). To check that the file was published here:\n\n```bash\ngh attestation verify DuoLight.ipa --repo %s\n```\n\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$RUN" "$GITHUB_REPOSITORY"
             echo '```'; sha256sum DuoLight.ipa; echo '```'
           } >notes.md
           gh release create "v$VERSION" --target "$GITHUB_SHA" --latest --title "DuoLight $VERSION" --notes-file notes.md DuoLight.ipa

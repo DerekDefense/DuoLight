@@ -1,14 +1,15 @@
 #!/bin/bash
 # Builds DuoLight.ipa for real iPhones and iPads. It is unsigned: whoever installs it signs it with their own Apple account,
-# as DuoLoader does. Runs on a Mac with Xcode 27.1.
-#   tools/make_ipa.sh VERSION [BUILD_NUMBER]
+# as DuoLoader does. Runs on a Mac with Xcode 27.1. Version and build number are the project's.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-version=$1 number=${2:-1} bad=
+project() { grep -oE "$1 = [^;]+" DuoLight.xcodeproj/project.pbxproj | sort -u | sed 's/.* = //'; }
+version=$(project MARKETING_VERSION) number=$(project CURRENT_PROJECT_VERSION) bad=
 xcodebuild -version
 xcodebuild -project DuoLight.xcodeproj -scheme DuoLight -configuration Release -destination 'generic/platform=iOS' -derivedDataPath build \
-	CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$number" build >build.log 2>&1 ||
+	CODE_SIGNING_ALLOWED=NO build >build.log 2>&1 ||
 	{ grep -A6 'error: ' build.log | cut -c1-300 | head -100; tail -5 build.log; exit 1; }
+grep 'warning: ' build.log | grep -vE 'appintents|Kit/Sources/(CEngine|PyroWave)' | sort -u | cut -c1-300 | head -40 || true
 app=build/Build/Products/Release-iphoneos/DuoLight.app
 
 # What must be true of it before anybody gets it

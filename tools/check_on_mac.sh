@@ -1,8 +1,9 @@
 #!/bin/bash
-# Runs on a GitHub Mac. Everything it finds goes into the log, pictures included, because the log can be read from anywhere:
-#   tools/pictures_from_log.py LOG FOLDER
-#   check_on_mac.sh compile            builds for real devices
-#   check_on_mac.sh look "DEVICE" STAGES...   photographs the app's screens on a simulator
+# Photographs DuoLight's screens on a simulator, on a GitHub Mac (Actions, App, Run workflow). The pictures go into the log, because
+# the log can be read from anywhere: tools/log.sh FOLDER
+#   tools/check_on_mac.sh "DEVICE" STAGES...
+# A stage is a screen of `Staging` in App/Model.swift, and can say more: home@light, home@dark:blue (with a colour),
+# home@light:mint+pictures (games have pictures of their own)
 set -uo pipefail
 cd "$(dirname "$0")/.."
 limit() { perl -e 'alarm shift; exec @ARGV' "$@"; }   # seconds, command: macOS has no `timeout`
@@ -24,18 +25,7 @@ picture() { # simulator, display, name
 	say "picture $3"
 }
 
-if [[ $1 == compile ]]; then
-	grep -h -A24 'struct ReservedRegion ' "$(xcrun --sdk iphoneos --show-sdk-path)"/System/Library/Frameworks/SwiftUICore.framework/Modules/SwiftUICore.swiftmodule/arm64e-apple-ios.swiftinterface | grep var
-	echo "--- ways to fold a simulated Duo?"
-	ls "$(xcode-select -p)/Applications" "$(xcode-select -p)/usr/bin" | grep -iE 'app$|sim|device|hub' | tr '\n' ' '; echo
-	limit 20 xcrun simctl help 2>&1 | grep -iE '^\s+[a-z_]+' | cut -c1-110
-	limit 20 xcrun simctl help ui 2>&1 | head -40
-	limit 20 xcrun simctl help io 2>&1 | head -40
-	build 'generic/platform=iOS'
-	exit
-fi
-
-device=$2; shift 2
+device=$1; shift
 id=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
 print([d["udid"] for r in json.load(sys.stdin)["devices"].values() for d in r if d["name"] == sys.argv[1]][-1])' "$device")
@@ -47,13 +37,19 @@ xcrun simctl install "$id" build/Build/Products/Release-iphonesimulator/DuoLight
 screens=$(xcrun simctl io "$id" enumerate | awk '/UUID:/ {id = $2} /Display class: 0/ {print id}')
 say "screens: $(echo $screens)"
 short=$(tr -dc 'A-Za-z' <<<"$device")
-for stage in "$@"; do
+for wanted in "$@"; do
+	IFS='@:+' read -r stage look shade pictures <<<"$wanted"; name=$short-$(tr '@:+' '---' <<<"$wanted")
+	limit 30 xcrun simctl ui "$id" appearance "${look:-dark}"
 	limit 60 xcrun simctl terminate "$id" com.derekdefense.duolight >/dev/null 2>&1
-	limit 120 xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.err" "$id" com.derekdefense.duolight -stage "$stage" || { say "couldn't open $stage"; continue; }
+	limit 120 xcrun simctl launch --stdout="$PWD/app.log" --stderr="$PWD/app.err" "$id" com.derekdefense.duolight -stage "$stage" ${shade:+-shade "$shade"} ${pictures:+-pictures YES} || { say "couldn't open $wanted"; continue; }
 	[[ $stage == checks ]] && sleep 45 || sleep 12
-	say "opened $stage"
-	n=1; for s in $screens; do picture "$id" "$s" "$short-$stage-$n"; n=$((n + 1)); done
+	say "opened $wanted"
+	n=1; for s in $screens; do picture "$id" "$s" "$name-$n"; n=$((n + 1)); done
 	grep -E 'CHECK|SCREEN|ASKING|Fatal|error' app.log app.err | cut -c1-300 | head -20
+	if [[ $stage == wear ]]; then # the icon on the Home Screen
+		limit 60 xcrun simctl terminate "$id" com.derekdefense.duolight >/dev/null 2>&1; sleep 4
+		n=1; for s in $screens; do picture "$id" "$s" "$name-icon-$n"; n=$((n + 1)); done
+	fi
 done
 crash=$(ls -t ~/Library/Logs/DiagnosticReports/DuoLight* 2>/dev/null | head -1)
 [[ -z $crash ]] || { say "it crashed"; head -c 6000 "$crash"; }

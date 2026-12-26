@@ -10,8 +10,10 @@ struct HomeView: View {
     @State private var chosen = 0
     @State private var sheet: Sheet?
     @State private var asking: RunningGame?      // to be closed if the player says yes
+    @AppStorage("shade") private var shade = Shade.sunset
+    @Environment(\.colorScheme) private var scheme
 
-    enum Sheet: Identifiable { case add, about; var id: Self { self } }
+    enum Sheet: Identifiable { case add, about, colours; var id: Self { self } }
 
     private var pc: PC? { model.pcs.first { $0.id == chosenPC } ?? model.pcs.max { ($0.lastPlayed ?? .distantPast) < ($1.lastPlayed ?? .distantPast) } }
 
@@ -35,7 +37,7 @@ struct HomeView: View {
                     // Upright on a tablet there is room to show the game's cover as it is.
                     if !wide, space.size.height > 800, let pc, games.indices.contains(chosen), model.pairing == .none, pc.paired {
                         Cover(game: games[chosen], image: model.pictures[model.key(pc, games[chosen])], letters: true)
-                            .aspectRatio(0.72, contentMode: .fit).clipShape(.rect(cornerRadius: 36)).shadow(color: .black.opacity(0.5), radius: 40, y: 24)
+                            .aspectRatio(0.72, contentMode: .fit).clipShape(.rect(cornerRadius: 36)).shadow(color: .black.opacity(scheme == .dark ? 0.5 : 0.25), radius: 40, y: 24)
                             .id(games[chosen].id).transition(.opacity)
                             .frame(maxWidth: .infinity, maxHeight: .infinity).padding(.vertical, 36)
                     } else { Spacer(minLength: 8) }
@@ -55,23 +57,25 @@ struct HomeView: View {
             switch which {
             case .add: AddView()
             case .about: AboutView()
+            case .colours: ColourView()
             }
         }
-        .onAppear { if ["checks", "about", "licences"].contains(Staging.name) { sheet = .about } }
+        .onAppear { if ["checks", "about", "licences"].contains(Staging.name) { sheet = .about }; if Staging.name == "colours" { sheet = .colours }; if Staging.name == "recolour" { sheet = .colours; Task { try? await Task.sleep(for: .seconds(5)); shade = .mint } }; if Staging.name == "wear" { sheet = .colours; Task { try? await Task.sleep(for: .seconds(4)); sheet = nil } } }
     }
 
     // MARK: Parts
 
     private var backdrop: some View {
         ZStack {
-            if let pc, games.indices.contains(chosen) {
-                Cover(game: games[chosen], image: model.pictures[model.key(pc, games[chosen])], letters: false)
+            Glow()
+            // A game with a picture of its own colours the page, under a veil that keeps the words easy to read.
+            if let pc, games.indices.contains(chosen), let image = Cover.useful(model.pictures[model.key(pc, games[chosen])]) {
+                let page = shade.glow(dark: false)[2]
+                Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped().blur(radius: 50, opaque: true).scaleEffect(1.3)
+                    .overlay { LinearGradient(colors: scheme == .dark ? [.black.opacity(0.25), .black.opacity(0.1), .black.opacity(0.75)] : [page.opacity(0.5), page.opacity(0.66), page.opacity(0.9)], startPoint: .top, endPoint: .bottom) }
                     .id(games[chosen].id)
                     .transition(.opacity)
-                    .blur(radius: model.pictures[model.key(pc, games[chosen])] == nil ? 0 : 50, opaque: true)
-                    .scaleEffect(1.3)
-            } else { Cover(game: Game(id: 7, name: "DuoLight"), image: nil, letters: false) }
-            LinearGradient(colors: [.black.opacity(0.25), .black.opacity(0.1), .black.opacity(0.75)], startPoint: .top, endPoint: .bottom)
+            }
         }
         .ignoresSafeArea()
         .animation(.smooth(duration: 0.5), value: chosen)
@@ -79,7 +83,7 @@ struct HomeView: View {
 
     private func top(narrow: Bool) -> some View {
         GlassEffectContainer(spacing: 12) {
-            HStack(spacing: 10) {
+            HStack(spacing: narrow ? 8 : 10) {
                 if let pc {
                     Menu {
                         ForEach(model.pcs) { other in Button { chosenPC = other.id; chosen = 0 } label: { Label(other.name, systemImage: other.id == pc.id ? "checkmark" : "desktopcomputer") } }
@@ -89,22 +93,23 @@ struct HomeView: View {
                     } label: {
                         HStack(spacing: 8) {
                             Circle().fill(dot(pc)).frame(width: 9, height: 9)
-                            Text(pc.name).fontWeight(.semibold).lineLimit(1)
+                            Text(pc.name).fontWeight(.semibold).lineLimit(1).minimumScaleFactor(0.8)
                             if !narrow, model.info(pc)?.duoShine != nil { Text("DuoShine").font(.caption.weight(.medium)).foregroundStyle(.secondary) }
                             Image(systemName: "chevron.down").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
                         }
-                        .padding(.horizontal, 16).frame(height: 44)
+                        .padding(.horizontal, narrow ? 14 : 16).frame(height: 44)
                     }
                     .glassEffect(.regular.interactive())
                 }
-                Spacer()
+                Spacer(minLength: 0)
                 Button { player.playSample() } label: { 
                     Group { if narrow { Image(systemName: "slider.horizontal.3").frame(width: 44) } else { Label("Try the picture", systemImage: "slider.horizontal.3").lineLimit(1).padding(.horizontal, 16) } }.frame(height: 44)
                 }.glassEffect(.regular.interactive()).accessibilityLabel("Try the picture")
+                Button { sheet = .colours } label: { Image(systemName: "paintpalette").frame(width: 44, height: 44) }.glassEffect(.regular.interactive()).accessibilityLabel("Colour")
                 Button { sheet = .about } label: { Image(systemName: "info").frame(width: 44, height: 44) }.glassEffect(.regular.interactive()).accessibilityLabel("About this device")
             }
         }
-        .buttonStyle(.plain).foregroundStyle(.white)
+        .buttonStyle(.plain).foregroundStyle(shade.ink)
         .padding(.horizontal, 24)
     }
 
@@ -135,7 +140,7 @@ struct HomeView: View {
                 } else if games.indices.contains(chosen) {
                     let game = games[chosen], open = model.running(pc), running = open?.id == game.id
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(running ? "Still running" : " ").font(.subheadline.weight(.medium)).foregroundStyle(.white.opacity(0.75))
+                        Text(running ? "Still running" : " ").font(.subheadline.weight(.medium)).opacity(0.75)
                         Text(game.name).font(.system(size: wide ? 58 : narrow ? 36 : 44, weight: .bold).width(.expanded)).lineLimit(2).minimumScaleFactor(0.5).contentTransition(.opacity)
                     }
                     HStack(spacing: 14) {
@@ -149,10 +154,10 @@ struct HomeView: View {
                 BigButton("Open Settings", "gear") { UIApplication.shared.open(URL(string: UIApplication.openSettingsURLString)!) }
             } else {
                 headline("Looking for your PC", model.unusable ?? "Turn it on, with Sunshine or DuoShine running, on the same network as this device.")
-                HStack(spacing: 14) { BigButton("Enter its address", "keyboard") { sheet = .add }; ProgressView().tint(.white) }
+                HStack(spacing: 14) { BigButton("Enter its address", "keyboard") { sheet = .add }; ProgressView().tint(shade.ink) }
             }
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(shade.ink)
         .padding(.horizontal, 28)
         .frame(maxWidth: 720, alignment: .leading)
         .animation(.smooth(duration: 0.3), value: chosen)
@@ -161,7 +166,7 @@ struct HomeView: View {
     private func headline(_ title: String, _ words: String) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title).font(.system(size: 40, weight: .bold).width(.expanded)).minimumScaleFactor(0.5)
-            Text(words).font(.title3).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+            Text(words).font(.title3).opacity(0.8).fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -174,9 +179,9 @@ struct HomeView: View {
                             Cover(game: game, image: model.pictures[model.key(pc, game)], letters: true)
                                 .frame(width: height * 0.72, height: height * 0.96)
                                 .clipShape(.rect(cornerRadius: 22))
-                                .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(.white.opacity(i == chosen ? 0.95 : 0.15), lineWidth: i == chosen ? 3 : 1))
+                                .overlay(RoundedRectangle(cornerRadius: 22).strokeBorder(i != chosen ? Color.white.opacity(0.2) : scheme == .dark ? Color.white.opacity(0.95) : shade.button, lineWidth: i == chosen ? 3 : 1))
                                 .scaleEffect(i == chosen ? 1 : 0.92, anchor: .bottom)
-                                .shadow(color: .black.opacity(0.4), radius: i == chosen ? 18 : 6, y: 8)
+                                .shadow(color: .black.opacity(scheme == .dark ? 0.4 : 0.18), radius: i == chosen ? 18 : 6, y: 8)
                         }
                         .buttonStyle(.plain).id(i).accessibilityLabel(game.name)
                     }
@@ -194,7 +199,13 @@ struct HomeView: View {
     private func close(_ game: RunningGame, on pc: PC) { asking = nil; model.close(game, on: pc) }
 
     private func press(_ press: Press) {
-        guard sheet == nil else { if press == .back { sheet = nil }; return }
+        guard sheet == nil else {
+            if sheet == .colours, press == .left || press == .right, let i = Shade.allCases.firstIndex(of: shade) {
+                shade = Shade.allCases[(i + (press == .right ? 1 : Shade.allCases.count - 1)) % Shade.allCases.count]
+            } else if press == .back || sheet == .colours && press == .accept { sheet = nil }
+            return
+        }
+        if press == .up { sheet = .colours; return }
         guard let pc else { if press == .accept { sheet = .add }; return }
         if case .waiting = model.pairing { if press == .back { model.stopPairing() }; return }
         if let game = asking {
@@ -221,25 +232,21 @@ struct HomeView: View {
 /// A game's picture, or one drawn from its name when the PC has none.
 struct Cover: View {
     let game: Game, image: UIImage?, letters: Bool
+    @Environment(\.shade) private var shade
+    @Environment(\.colorScheme) private var scheme
 
-    /// Dark, middle and light of one mood each, so that made-up covers look well beside each other and beside real ones.
-    private static let moods: [(SIMD3<Double>, SIMD3<Double>, SIMD3<Double>)] = [
-        ([0.05, 0.08, 0.25], [0.18, 0.27, 0.62], [0.45, 0.68, 0.95]), ([0.22, 0.05, 0.08], [0.70, 0.24, 0.16], [0.98, 0.68, 0.36]),
-        ([0.02, 0.14, 0.14], [0.08, 0.40, 0.38], [0.52, 0.84, 0.66]), ([0.14, 0.05, 0.24], [0.44, 0.20, 0.60], [0.90, 0.54, 0.76]),
-        ([0.02, 0.12, 0.22], [0.05, 0.42, 0.58], [0.48, 0.86, 0.88]), ([0.22, 0.04, 0.16], [0.68, 0.18, 0.40], [0.98, 0.62, 0.58]),
-        ([0.16, 0.11, 0.08], [0.56, 0.40, 0.26], [0.94, 0.80, 0.58]), ([0.07, 0.09, 0.13], [0.28, 0.35, 0.46], [0.70, 0.78, 0.88]),
-    ]
-    private static func colour(_ c: SIMD3<Double>) -> Color { Color(red: c.x, green: c.y, blue: c.z) }
     private var number: Int { Int(game.name.unicodeScalars.reduce(UInt32(2166136261)) { ($0 ^ $1.value) &* 16777619 } >> 8) }
+    /// Covers stand upright. Anything else is a stand-in from the PC.
+    static func useful(_ image: UIImage?) -> UIImage? { image.flatMap { $0.size.height > $0.size.width ? $0 : nil } }
 
     var body: some View {
-        if let image, image.size.height > image.size.width { Image(uiImage: image).resizable().scaledToFill() }
+        if let image = Self.useful(image) { Color.clear.overlay { Image(uiImage: image).resizable().scaledToFill() }.clipped() }
         else {
             GeometryReader { g in
-                let mood = Self.moods[(number + 5) % Self.moods.count], lean = Float(number / 8 % 100) / 100
-                let dark = Self.colour(mood.0), middle = Self.colour(mood.1), light = Self.colour(mood.2)
+                let (light, middle) = shade.cover(number), lean = Float(number / 8 % 100) / 100, night = scheme == .dark
+                let dark = middle.mixed(.black, night ? 0.6 : 0.28), corner = middle.mixed(.black, night ? 0.85 : 0.42)
                 MeshGradient(width: 3, height: 3, points: [[0, 0], [0.5, 0], [1, 0], [0, 0.45], [0.25 + lean * 0.5, 0.35 + lean * 0.15], [1, 0.5], [0, 1], [0.5, 1], [1, 1]],
-                             colors: [middle, light, middle, dark, middle, dark, dark, dark, .black])
+                             colors: [middle, light, middle, dark, middle, dark, dark, dark, corner])
                 if letters {
                     Text(game.name).font(.system(size: g.size.width * 0.14, weight: .heavy).width(.expanded)).foregroundStyle(.white)
                         .lineLimit(3).minimumScaleFactor(0.6).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading).padding(g.size.width * 0.1)
@@ -259,7 +266,7 @@ struct PINView: View {
                     Text(String(digit)).font(.system(size: 54, weight: .bold).width(.expanded)).frame(width: 76, height: 92).glassEffect(.regular, in: .rect(cornerRadius: 20))
                 }
             }
-            Text(verbatim: "With DuoShine in Gaming Mode: Quick Access, then DuoShine. Otherwise open https://localhost:47990 on the PC and choose PIN.").font(.body).foregroundStyle(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: "With DuoShine in Gaming Mode: Quick Access, then DuoShine. Otherwise open https://localhost:47990 on the PC and choose PIN.").font(.body).opacity(0.8).fixedSize(horizontal: false, vertical: true)
             SmallButton("Cancel", .back, action: stop)
         }
     }
@@ -308,6 +315,7 @@ struct SmallButton: View {
 struct BigButton: View {
     let title: String, symbol: String, action: () -> Void
     @Environment(Model.self) private var model
+    @Environment(\.shade) private var shade
     init(_ title: String, _ symbol: String, action: @escaping () -> Void) { self.title = title; self.symbol = symbol; self.action = action }
     var body: some View {
         Button(action: action) {
@@ -317,7 +325,7 @@ struct BigButton: View {
             }
             .font(.title3.weight(.semibold)).lineLimit(1).fixedSize().padding(.horizontal, 14).padding(.vertical, 4)
         }
-        .buttonStyle(.glassProminent).controlSize(.large).tint(.white.opacity(0.92)).foregroundStyle(.black)
+        .buttonStyle(.glassProminent).controlSize(.large).tint(shade.button).foregroundStyle(.white)
     }
 }
 
@@ -328,7 +336,7 @@ struct Hint: View {
     init(_ press: Press, _ words: String) { self.press = press; self.words = words }
     var body: some View {
         if !model.pads.connected.isEmpty {
-            HStack(spacing: 5) { Image(systemName: Self.symbol(press, model.pads)); Text(words) }.font(.footnote.weight(.medium)).foregroundStyle(.white.opacity(0.8)).fixedSize()
+            HStack(spacing: 5) { Image(systemName: Self.symbol(press, model.pads)); Text(words) }.font(.footnote.weight(.medium)).opacity(0.8).fixedSize()
         }
     }
     @MainActor static func symbol(_ press: Press, _ pads: Controllers) -> String {

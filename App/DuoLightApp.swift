@@ -21,8 +21,8 @@ final class MainWindow: UIResponder, UIWindowSceneDelegate {
     func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
         guard let scene = scene as? UIWindowScene else { return }
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = Front(rootView: AnyView(RootView().environment(Model.shared).environment(Model.shared.player).preferredColorScheme(.dark)))
-        window.backgroundColor = .black
+        window.rootViewController = Front(rootView: AnyView(Shaded { RootView() }.environment(Model.shared).environment(Model.shared.player)))
+        window.backgroundColor = .systemBackground
         window.makeKeyAndVisible()
         self.window = window
     }
@@ -65,7 +65,7 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         if let best = screen.availableModes.max(by: { area($0) < area($1) }), area(best) > area(screen.currentMode) { screen.currentMode = best }
         screen.overscanCompensation = .none
         let window = UIWindow(windowScene: scene)
-        window.rootViewController = UIHostingController(rootView: BigDisplayView().environment(Model.shared).environment(Model.shared.player).preferredColorScheme(.dark))
+        window.rootViewController = UIHostingController(rootView: Shaded { BigDisplayView() }.environment(Model.shared).environment(Model.shared.player).preferredColorScheme(.dark))
         window.isHidden = false
         self.window = window
         Model.shared.bigDisplay = true
@@ -97,10 +97,11 @@ struct RootView: View {
 
     var body: some View {
         ZStack {
-            if player.phase == .idle { HomeView().transition(.opacity) } else { PlayView().transition(.opacity) }
+            // Over a game everything is made for the dark: what lies on it has to be readable on any picture.
+            if player.phase == .idle { HomeView().transition(.opacity) } else { PlayView().environment(\.colorScheme, .dark).transition(.opacity) }
         }
         .animation(.smooth(duration: 0.35), value: player.phase == .idle)
-        .background(.black)
+        .background(player.phase == .idle ? Color(uiColor: .systemBackground) : .black)
         .onChange(of: onItsSide, initial: true) { Front.turn(onItsSide) }
         .onHingeChange { _, new in model.fold(to: new.hinge.map { $0.status == .closed ? .closed : $0.status == .partiallyOpen ? .half : .open }) }
     }

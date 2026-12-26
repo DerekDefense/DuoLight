@@ -1,48 +1,54 @@
 name: App
 
-# Finds mistakes only Apple's tools can find, and photographs the screens. Nobody should wait for it: it is slow.
+# Every change: builds DuoLight.ipa for real devices, which finds the mistakes only Apple's tools can find. A release takes this file.
+# By hand: photographs screens on a simulator. Macs with Xcode 27 are scarce, so nothing here runs without a reason.
 on:
   push:
-    paths: ["App/**", "Kit/**", "DuoLight*", "tools/check_on_mac.sh", ".github/workflows/app.yml"]
+    paths: ["App/**", "Kit/**", "DuoLight*", "tools/make_ipa.sh", ".github/workflows/app.yml"]
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Which device to photograph"
+        type: choice
+        options: [iPhone Duo, iPad Pro 13-inch (M5)]
+        default: iPhone Duo
+      stages:
+        description: "Which screens: see tools/check_on_mac.sh"
+        required: true
+        default: home@light home@dark tune@light pair@light
 
 concurrency:
-  group: app-${{ github.ref }}
-  cancel-in-progress: true
+  group: app-${{ github.ref }}-${{ github.event_name }}-${{ inputs.device }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 permissions:
   contents: read
 
 jobs:
-  # For real devices. Kept apart from the pictures, so each gets a Mac of its own.
-  compile:
+  # GitHub gives this up if no Mac is free within 15 minutes. Then run it again.
+  build:
+    if: github.event_name == 'push'
     runs-on: xcode-27
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - run: tools/check_on_mac.sh compile
+      - run: tools/make_ipa.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with: { name: DuoLight, path: DuoLight.ipa, if-no-files-found: error }
 
-  # One after another: GitHub gives up a job that has waited 15 minutes for a Mac, and few are free at a time.
   look:
-    needs: compile
+    if: github.event_name == 'workflow_dispatch'
     runs-on: xcode-27
     timeout-minutes: 60
-    strategy:
-      fail-fast: false
-      max-parallel: 1
-      matrix:
-        include:
-          - device: iPhone Duo
-            stages: home tune compare
-          - device: iPhone Duo
-            stages: table tabletune pair first close closesteam about licences
-          - device: iPad Pro 13-inch (M5)
-            stages: home tune compare display about licences close closesteam
+    env:
+      DEVICE: ${{ inputs.device }}
+      STAGES: ${{ inputs.stages }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       # Shorter than the job's own limit: a job that runs out of time loses its log, and the pictures with it.
       - timeout-minutes: 45
-        run: tools/check_on_mac.sh look "${{ matrix.device }}" ${{ matrix.stages }}
+        run: read -ra stages <<<"$STAGES"; tools/check_on_mac.sh "$DEVICE" "${stages[@]}"

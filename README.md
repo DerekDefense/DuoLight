@@ -9,6 +9,12 @@
 
 ![The six dials over a running game](docs/images/duo-tune.jpg)
 
+<p align="center">
+  <img src="docs/images/duo-home-light.jpg" width="32%" alt="The home screen in light mode">
+  <img src="docs/images/duo-home-dark.jpg" width="32%" alt="The home screen in dark mode">
+  <img src="docs/images/duo-colours-light.jpg" width="32%" alt="Choosing one of six colours">
+</p>
+
 DuoLight is a game streaming client for [Sunshine](https://github.com/LizardByte/Sunshine), built on the streaming engine of [Moonlight](https://moonlight-stream.org). Its interface is native, made with Liquid Glass for folding and large screens.
 
 <sub>Screenshots show the built-in sample scene on Apple's simulators.</sub>
@@ -22,6 +28,7 @@ DuoLight is a game streaming client for [Sunshine](https://github.com/LizardByte
 - **Made for iPhone Duo:** fold and unfold in the middle of a game. Half folded, the game is above and the controls, a touchpad or a magnified part of the game are below.
 - **External displays on iPad:** the game moves to the display at its own size, frame rate and HDR, and the iPad becomes the control panel.
 - **Controllers:** the whole app can be used with a controller. Rumble, adaptive triggers, motion, touchpad and lights are supported.
+- **Your colour:** six to choose from, for the app and its icon, each with a light and a dark side.
 - **Private:** no accounts, no analytics. DuoLight talks only to your PC. See [Security and privacy](docs/security.md).
 
 ## Project status

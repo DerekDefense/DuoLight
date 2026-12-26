@@ -198,12 +198,14 @@ final class Model {
     }
 
     /// For the pictures in the README: a made-up PC and games, only when asked for on the command line.
-    func stage(_ pc: PC, _ list: [Game], _ info: PCInfo, pairing: Pairing = .none) {
+    func stage(_ pc: PC, _ list: [Game], _ info: PCInfo, pairing: Pairing = .none, pictures: [Int: UIImage] = [:]) {
         known = KnownPCs([pc]); games = [pc.id: list]; answers = [pc.id: .here(info)]; self.pairing = pairing
+        for game in list { self.pictures[key(pc, game)] = pictures[game.id] }
     }
 }
 
-/// `-stage home|pair|play|tune|compare|table|about|licences|checks` (or `display`: an iPad while a big display has the game; `first`: a PC that never answers; `close`, `closesteam`: another game is in the way) shows a screen without a PC, for taking pictures on a simulator.
+/// `-stage home|pair|play|tune|compare|table|about|colours|licences|checks` (or `recolour`: another colour while choosing; `wear`: closes the choice, which changes the icon; `display`: an iPad while a big display has the game; `first`: a PC that never answers; `close`, `closesteam`: another game is in the way) shows a screen without a PC, for taking pictures on a simulator.
+/// `-shade blue` chooses the colour, and `-pictures YES` gives some games a picture of their own.
 enum Staging {
     static let name: String? = UserDefaults.standard.string(forKey: "stage")
     static var isOn: Bool { name != nil }
@@ -213,10 +215,20 @@ enum Staging {
         let pc = PC(id: "stage", name: "Living room PC", address: "192.0.2.1", paired: name != "pair")
         var info = PCInfo(); info.name = pc.name; info.paired = pc.paired; info.runningGame = 2; info.duoShine = name == "close" ? nil : 1; info.codecs = -1
         let games = ["Gaming Mode", "Night Harbour", "Paper Kingdoms", "Orbit Nine", "Desktop"].enumerated().map { Game(id: $0.offset + 1, name: $0.element) }
-        model.stage(pc, games, info, pairing: name == "pair" ? .waiting(pc, pin: "4821") : .none)
+        model.stage(pc, games, info, pairing: name == "pair" ? .waiting(pc, pin: "4821") : .none,
+                    pictures: UserDefaults.standard.bool(forKey: "pictures") ? [1: picture(1), 2: picture(2), 3: picture(3)] : [:])
         if ["play", "tune", "compare", "table", "tabletune", "display"].contains(name) { DispatchQueue.main.async { model.player.playSample() } }
         if name == "display" { model.bigDisplay = true }
         if name?.hasPrefix("close") == true, let other = model.running(pc) { DispatchQueue.main.async { model.player.ask(about: other, before: games[2], on: pc) } }
         if name == "first" { DispatchQueue.main.async { model.play(games[0], on: pc) } }
+    }
+    /// Something with the shape of a real cover: hills under a sky.
+    @MainActor private static func picture(_ number: Int) -> UIImage {
+        let colours: [(UIColor, UIColor)] = [(.systemTeal, .systemIndigo), (.systemOrange, .systemPurple), (.systemGreen, .systemBrown)], (sky, land) = colours[number % 3]
+        return UIGraphicsImageRenderer(size: CGSize(width: 600, height: 900)).image { drawing in
+            sky.setFill(); drawing.fill(CGRect(x: 0, y: 0, width: 600, height: 900))
+            UIColor.white.withAlphaComponent(0.85).setFill(); drawing.cgContext.fillEllipse(in: CGRect(x: 330, y: 150, width: 150, height: 150))
+            land.setFill(); drawing.cgContext.fillEllipse(in: CGRect(x: -250, y: 480, width: 800, height: 900)); drawing.cgContext.fillEllipse(in: CGRect(x: 150, y: 610, width: 900, height: 900))
+        }
     }
 }

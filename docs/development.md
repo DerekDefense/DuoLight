@@ -24,23 +24,25 @@ cd Kit && swift build && swift test
 .build/debug/duo-probe play 127.0.0.1 codec=hevc speed=60 seconds=5
 ```
 
-`-stage home|pair|play|tune|compare|table|about|licences|checks` as a launch argument shows a screen of the app without a PC.
+`-stage home|pair|play|tune|compare|table|about|colours|licences|checks` as a launch argument shows a screen of the app without a PC. `-shade blue` chooses a colour, and `-pictures YES` gives some games a picture.
+
+**The icon** exists once for each colour, in the format of Apple's Icon Composer. `tools/icon/make_icons.py` writes all of them. Its colours are the same as in `App/Shade.swift`.
 
 ## Automated checks
 
 | Workflow | What it does |
 | --- | --- |
-| *App* | builds for devices and photographs the screens on simulators. `tools/log.sh FOLDER` fetches the pictures |
+| *App* | builds the IPA on every change. By hand, it photographs the chosen screens on a simulator, and `tools/log.sh FOLDER` fetches the pictures |
 | *Fold* | folds a simulated iPhone Duo during a game |
-| *Traffic* | uses the app on a simulator, records all network traffic, and fails if anything goes to an unexpected address |
-| *Release* | builds, checks, attests and publishes the IPA. Started by hand |
+| *Traffic* | uses the app on a simulator, records all network traffic, and fails if anything goes to an unexpected address. Runs when the network code changes, or by hand |
+| *Release* | attests and publishes the IPA that *App* built from the same source, or builds it. Started by hand |
 
-Add `[skip ci]` to commits that only change documentation. GitHub gives up a job that has waited 15 minutes for a Mac; re-run it then.
+Macs with Xcode 27 are scarce. Add `[skip ci]` to commits that only change documentation, and when `main` receives what a branch has already built. GitHub gives up a job that has waited 15 minutes for a Mac; re-run it then.
 
 ## Publishing a release
 
-1. Update [CHANGELOG.md](../CHANGELOG.md) and the version in the Xcode project.
-2. Run *Actions, Release* with the new number and a short summary. It builds from the default branch, tags the commit and publishes `DuoLight.ipa`, which DuoLoader offers as an update.
+1. Update [CHANGELOG.md](../CHANGELOG.md), and `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in the Xcode project.
+2. Run *Actions, Release* with the new number and a short summary. It works from the default branch, tags the commit and publishes `DuoLight.ipa`, which DuoLoader offers as an update.
 
 A number is used once, and a published release is never changed.
 
@@ -53,4 +55,6 @@ A number is used once, and a published release is never changed.
 - **The receive buffer covers 60 ms at any bitrate.** The engine's fixed size is only 29 ms at 800 Mbps, less than a common Wi-Fi pause.
 - **After a failed start, one demand is dropped at a time** (`Rescue`), only if no picture ever arrived, and the dial explains it.
 - **The window is created by hand** (`DuoLightApp.swift`). SwiftUI's own window didn't return to portrait after a game had asked for landscape, which made the half-folded layout unreachable.
+- **Only the pages around a game follow the light appearance.** What lies over a game has to be readable on any picture, so it is always dark.
+- **The icon changes once,** when the choice of colours is closed, because iOS shows a message each time.
 - **PyroWave on Windows** isn't supported yet. It would need a shared Direct3D texture and a shader for HDR, and hardware to test it on.
