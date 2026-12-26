@@ -123,15 +123,15 @@ struct ColourView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 20) {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 16) {
                     ForEach(Shade.allCases) { one in
                         Button { stored = one } label: { Tile(shade: one, isChosen: one == shade) }
                         .buttonStyle(.plain).accessibilityAddTraits(one == shade ? .isSelected : [])
                     }
                 }
                 .padding(.horizontal, 20).padding(.top, 12)
-                Text("Lighter by day and darker by night, with your device’s appearance. The icon on the Home Screen changes too.")
-                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(24)
+                Text("Follows light and dark mode. The icon changes too.")
+                    .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center).padding(.horizontal, 20).padding(.vertical, 16)
             }
             .navigationTitle("Colour").navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
