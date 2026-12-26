@@ -1,0 +1,26 @@
+name: Peek
+on:
+  push:
+    paths: [".github/workflows/peek.yml"]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  peek:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with: { name: DuoLight, run-id: 51884216475, github-token: "${{ github.token }}" }
+      - run: |
+          python3 - <<'P'
+          import zipfile, plistlib
+          i = zipfile.ZipFile('DuoLight.ipa'); a = 'Payload/DuoLight.app/'
+          p = plistlib.loads(i.read(a + 'Info.plist'))
+          for k, v in p.items():
+              if 'Icon' in k: print('PEEK', k, v)
+          for x in i.infolist():
+              if x.filename.count('/') == 2 and ('Icon' in x.filename or 'Assets' in x.filename): print('PEEK', x.filename, x.file_size)
+          names = i.read(a + 'Assets.car')
+          for n in (b'AppIcon', b'Icon-Blue', b'Icon-Violet', b'Icon-Mint', b'Icon-Graphite', b'Icon-Dusk'): print('PEEK in Assets.car', n, names.count(n))
+          P
