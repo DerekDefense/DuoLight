@@ -151,7 +151,7 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         guard screen.currentMode.map(size) != wanted || !isExact() else { return }
         await choose(wanted)
         say(screen, "Display mode chosen, \(isExact() ? "exact" : "still shrunk")")
-        let note = "displayDetourFailed", key = "\(AboutView.number) \(wanted.text)"
+        let note = "displayDetourFailed", key = "\(Diagnosis.number) \(wanted.text)"
         guard !isExact(), UserDefaults.standard.string(forKey: note) != key, let other = DisplayMode.detour(modes, to: wanted) else { return }
         await choose(other)
         await choose(wanted)
