@@ -359,7 +359,7 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
             }
             guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
             encoder.setRenderPipelineState(brushes.game)
-            if result == .absolute || result == .film { var colours = VideoColours(wide: bright); encoder.setFragmentBytes(&colours, length: MemoryLayout<VideoColours>.stride, index: 1) }
+            if result == .filmPQ || result == .film { var colours = VideoColours(wide: bright); encoder.setFragmentBytes(&colours, length: MemoryLayout<VideoColours>.stride, index: 1) }
             let whole = CGSize(width: (size.width * scale).rounded(.down), height: (size.height * scale).rounded(.down))
             func frame(_ picture: Picture) -> CGRect {
                 // The lens fills its window; which part it shows already has the window's shape.
@@ -395,7 +395,7 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
             let canvas = drawable.texture
             draw(on: [(canvas, MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1))], with: canvas.pixelFormat == Self.deep ? Self.bright : Self.ordinary, as: prepareLayer(hdr: bright, for: canvas.pixelFormat))
         case .video(let canvas, _):
-            let black = VideoColours(wide: bright), result: Result = bright ? .absolute : .film
+            let black = VideoColours(wide: bright), result: Result = bright ? .filmPQ : .film
             let light: Plane = (canvas.light, MTLClearColor(red: Double(black.brightness.w), green: 0, blue: 0, alpha: 1))
             let colour: Plane = (canvas.colour, MTLClearColor(red: Double(black.blue.w), green: Double(black.red.w), blue: 0, alpha: 1))
             if canvas.colour.width == canvas.light.width { draw(on: [light, colour], with: Self.bothPlanes, as: result) }
@@ -483,12 +483,11 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
     private static func sleep(until time: CFTimeInterval) { mach_wait_until(UInt64(time * ticks)) }
 
     /// What the layer is given. The shader knows them by these numbers.
-    /// The last two are a video's: HDR says how bright it is in nits, and an ordinary picture is written as it is.
-    private enum Result: Float {
-        case ordinary = 0, pq = 1, light = 2, absolute = 3, film = 4
-        var isBright: Bool { self == .pq || self == .light || self == .absolute }
-        /// The shader writes the two ordinary ones the same way.
-        var number: Float { self == .film ? 0 : rawValue }
+    /// The last two are a video's, with and without HDR.
+    private enum Result {
+        case ordinary, pq, light, filmPQ, film
+        var isBright: Bool { self != .ordinary && self != .film }
+        var number: Float { switch self { case .ordinary, .film: 0; case .pq, .filmPQ: 1; case .light: 2 } }
     }
 
     /// HDR is given as light, where 1 is ordinary white by definition. In PQ, the format it arrives in, Core Animation takes 100 nits for ordinary
@@ -508,7 +507,7 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
             layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         case .light:
             layer.colorspace = CGColorSpace(name: CGColorSpace.extendedLinearITUR_2020)
-        case .pq, .absolute:
+        case .pq, .filmPQ:
             layer.colorspace = CGColorSpace(name: CGColorSpace.itur_2100_PQ)
         }
         layer.wantsExtendedDynamicRangeContent = hdr
