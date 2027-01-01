@@ -18,9 +18,9 @@ struct AboutView: View {
     @State private var deepest = 0.0
     @Environment(\.shade) private var shade
     private let modes = ModeTest.shared
-    private var hasModes: Bool { model.hasDisplay || modes.isRunning || !modes.found.isEmpty }
+    private var hasModes: Bool { model.hasDisplay || modes.isRunning || !modes.found.isEmpty || modes.patches > 0 }
 
-    private enum Spot: CaseIterable { case test, check, modes, report, licences }
+    private enum Spot: CaseIterable { case test, check, modes, patches, film, report, licences }
 
     var body: some View {
         NavigationStack {
@@ -80,17 +80,32 @@ struct AboutView: View {
     }
 
     private var modesSection: some View {
-        Section {
-            Button { modes.isRunning ? modes.stop() : modes.start() } label: {
-                HStack { Label(modes.isRunning ? "Stop" : "Test display modes", systemImage: "tv"); Spacer(); if modes.isRunning { ProgressView() } }
-            }.listRowBackground(mark(.modes))
-            if modes.isRunning { Text(modes.steps > 0 ? "Mode \(modes.step) of \(modes.steps)" : "Waiting for the display").foregroundStyle(.secondary) }
-            if let note = modes.note { Text(note).foregroundStyle(.orange) }
+        @Bindable var modes = self.modes
+        return Section {
+            job(.modes, .modes, "Test display modes", "tv")
+            if modes.job == .modes { Text(modes.steps > 0 ? "Mode \(modes.step) of \(modes.steps)" : "Waiting for the display").foregroundStyle(.secondary) }
             ForEach(modes.found) { one in
                 LabeledContent("\(one.id). \(one.asked.text)") { Text(one.words).foregroundStyle(one.wasTaken && one.isExact ? .green : .secondary) }
             }
-        } header: { Text("Connected display") } footer: { Text("Goes through the display’s modes and writes down how large iPadOS draws in each. Lines of one pixel are even only where that is exact. It takes about two minutes, and the display turns black in between. The report has the details.") }
+            job(.patches, .patches, "Compare fine lines", "square.grid.3x2")
+            if modes.patches > 0 {
+                Picker("The most even one", selection: $modes.choice) {
+                    Text("None yet").tag(0)
+                    ForEach(1...modes.patches, id: \.self) { Text("\($0)").tag($0) }
+                }
+            }
+            job(.film, .film, "Play fine lines as a film", "film")
+            if let film = modes.film { FilmView(player: film).aspectRatio(16 / 9, contentMode: .fit) }
+            if let isAlone = modes.filmIsAlone { Text(isAlone ? "The display has the film to itself." : "The display shows only a copy of this screen.").foregroundStyle(.secondary) }
+            if let note = modes.note { Text(note).foregroundStyle(.orange) }
+        } header: { Text("Connected display") } footer: { Text("For a display on which lines of one pixel are wavy, because iPadOS draws it larger and then shrinks it. *Test display modes* looks for a mode without that, in about two minutes. *Compare fine lines* shows numbered squares, each drawn to make up for one way of shrinking: choose the one that is the most even and has the clearest lines. *Play fine lines as a film* finds out whether films are shrunk too. The report has the details.") }
     }
+    private func job(_ what: ModeTest.Job, _ place: Spot, _ name: String, _ symbol: String) -> some View {
+        Button { toggle(what) } label: {
+            HStack { Label(modes.job == what ? "Stop" : name, systemImage: modes.job == what ? "stop.fill" : symbol); Spacer(); if modes.job == what { ProgressView() } }
+        }.disabled(modes.isRunning && modes.job != what).listRowBackground(mark(place))
+    }
+    private func toggle(_ what: ModeTest.Job) { if modes.job == what { modes.stop() } else { modes.start(what) } }
 
     private func mark(_ one: Spot) -> Color? { spot == one ? shade.button.opacity(0.45) : nil }
 
@@ -104,7 +119,7 @@ struct AboutView: View {
             }
             return
         }
-        let all = Spot.allCases.filter { $0 != .modes || hasModes }
+        let all = Spot.allCases.filter { ![.modes, .patches, .film].contains($0) || hasModes }
         switch press {
         case .down: spot = spot.map { all[min((all.firstIndex(of: $0) ?? 0) + 1, all.count - 1)] } ?? all[0]
         case .up: spot = spot.map { all[max((all.firstIndex(of: $0) ?? 0) - 1, 0)] } ?? all[0]
@@ -112,7 +127,9 @@ struct AboutView: View {
             switch spot {
             case .test: showTest = true
             case .check: if doing == nil { check() }
-            case .modes: modes.isRunning ? modes.stop() : modes.start()
+            case .modes: toggle(.modes)
+            case .patches: toggle(.patches)
+            case .film: toggle(.film)
             case .report: showReport = true
             case .licences: showLicences = true
             case nil: break
@@ -123,7 +140,7 @@ struct AboutView: View {
     }
 
     /// The screen the app is on now, which on a Duo is one of two.
-    static var screen: UIScreen { UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.screen }.first ?? UIScreen() }
+    static var screen: UIScreen { UIApplication.shared.connectedScenes.compactMap { $0.session.role == .windowApplication ? ($0 as? UIWindowScene)?.screen : nil }.first ?? UIScreen() }
     static var panel: Size { panel(screen) }
     /// A screen's own pixels, wide side first.
     static func panel(_ screen: UIScreen) -> Size {

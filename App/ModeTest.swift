@@ -1,12 +1,18 @@
+import AVFoundation
 import DuoCore
 import Observation
+import SwiftUI
 import UIKit
 
-/// Goes through a connected display's modes and writes down how large the system draws in each. An iPad can put the picture for a display together
-/// larger than the display and then shrink it. Where that isn't by a whole number, no line of one pixel stays even, whatever DuoLight draws. Which
-/// mode is exact, if any, only the device with that display can tell.
+/// Finds out how a connected display can get a picture with its own pixels. An iPad can put the picture for a display together larger than the
+/// display and then shrink it. Where that isn't by a whole number, lines of one pixel get wavy. Only the device with that display can tell
+/// - in which of the display's modes the system draws exactly,
+/// - by which filter it shrinks (`Shrink`), so that a picture can be drawn to come out right,
+/// - whether a film, which the system shows without a window of the app, is shrunk too.
 @MainActor @Observable final class ModeTest {
     static let shared = ModeTest()
+
+    enum Job { case modes, patches, film }
 
     struct Found: Identifiable {
         let id: Int
@@ -17,12 +23,20 @@ import UIKit
         var isExact: Bool { got == drawn }
         var words: String {
             guard let got else { return "The display says nothing" }
-            if !wasTaken { return "Not taken, it stays at \(got.text)" }
-            return isExact ? "Exact" : String(format: "Drawn at %@, %.2f times as wide", drawn.text, Double(drawn.width) / Double(max(got.width, 1)))
+            let how = isExact ? "exact" : String(format: "drawn at %@, %.2f times as wide", drawn.text, Double(drawn.width) / Double(max(got.width, 1)))
+            return wasTaken ? how.prefix(1).uppercased() + how.dropFirst() : "Refused. The display is in \(got.text) instead, \(how)"
         }
     }
 
-    private(set) var isRunning = false
+    private(set) var job: Job?
+    var isRunning: Bool { job != nil }
+    /// How many patches are on the display, and the one that was called the most even.
+    private(set) var patches = 0
+    var choice = 0 { didSet { if choice != oldValue, choice > 0 { Log.shared.add("Patches: the most even one is \(choice)") } } }
+    /// The film, while it plays.
+    private(set) var film: AVPlayer?
+    /// Whether the display has the film to itself. Nil before it has begun.
+    private(set) var filmIsAlone: Bool?
     private(set) var step = 0
     private(set) var steps = 0
     private(set) var found: [Found] = []
@@ -32,21 +46,34 @@ import UIKit
     @ObservationIgnored private var window: UIWindow?
     @ObservationIgnored private var work: Task<Void, Never>?
 
-    func start() {
+    func start(_ what: Job) {
         guard !isRunning, Model.shared.player.phase == .idle else { return }
-        isRunning = true
-        step = 0; steps = 0; found = []; note = nil
+        job = what
+        note = nil
         UIApplication.shared.isIdleTimerDisabled = true
-        Log.shared.add("Display modes: the test begins")
-        work = Task { await run() }
-        Front.wantDisplay(true)
+        switch what {
+        case .modes:
+            step = 0; steps = 0; found = []
+            Log.shared.add("Display modes: the test begins")
+            work = Task { await goThroughModes() }
+        case .patches:
+            patches = 0; choice = 0
+            Log.shared.add("Patches: the test begins")
+            work = Task { await showPatches() }
+        case .film:
+            filmIsAlone = nil
+            Log.shared.add("Film: the test begins")
+            work = Task { await playFilm() }
+        }
+        // A film needs the display without a window of DuoLight on it.
+        if what != .film { Front.wantDisplay(true) }
     }
     func stop() { work?.cancel() }
 
     func came(_ scene: UIWindowScene) { self.scene = scene }
     func went(_ scene: UIScene) { if self.scene === scene { self.scene = nil; window = nil } }
 
-    private func run() async {
+    private func goThroughModes() async {
         var home: UIScreenMode?
         if let screen = await display() {
             home = screen.currentMode
@@ -61,17 +88,82 @@ import UIKit
         }
         if Task.isCancelled { note = "Stopped." } else if found.isEmpty || found.count < steps { note = "The display went away before the end." }
         Log.shared.add("Display modes: \(note ?? "done"), \(found.filter { $0.wasTaken && $0.isExact }.count) of \(found.count) exact")
+        await giveBack(home)
+    }
+
+    private func giveBack(_ home: UIScreenMode?) async {
         window = nil
         if let screen = scene?.screen, let home { screen.currentMode = home }
         // In a task of its own, as this one may have been stopped and then waits for nothing.
         await Task { try? await Task.sleep(for: .seconds(1)) }.value
         UIApplication.shared.isIdleTimerDisabled = false
-        isRunning = false
+        job = nil
         Front.wantDisplay(false)
         if Model.shared.player.phase != .idle {      // a game has begun meanwhile, and wants the display with its own window
             try? await Task.sleep(for: .milliseconds(500))
             Front.wantDisplay(true)
         }
+    }
+
+    /// Lines of one pixel, drawn for each guess of how the system shrinks. They stay until they are stopped.
+    private func showPatches() async {
+        if let screen = await display(), let scene {
+            try? await Task.sleep(for: .milliseconds(500))
+            let window = UIWindow(windowScene: scene), page = PatchPage()
+            window.rootViewController = page
+            window.isHidden = false
+            self.window = window
+            // The system decides how large it draws once there is a window.
+            try? await Task.sleep(for: .seconds(1.5))
+            let drawn = Self.drawn(screen), shown = Self.now(screen) ?? drawn
+            Log.shared.add("Patches: \(Self.words(screen)). Drawn at \(drawn.text)")
+            let across = Shrink.period(drawn: drawn.width, shown: shown.width), down = Shrink.period(drawn: drawn.height, shown: shown.height)
+            if Task.isCancelled {
+            } else if drawn == shown {
+                note = "iPadOS draws this display exactly now, so there is nothing to undo."
+            } else if let across, let down, across == down {
+                let all = await Task.detached(priority: .userInitiated) { Shrink.patches(points: across.points, pixels: across.pixels) }.value
+                if !Task.isCancelled, self.window === window {
+                    page.show(all, period: across.points, drawn: drawn, scale: screen.scale)
+                    patches = all.count
+                    Log.shared.add("Patches: " + all.map { "\($0.number) \($0.name)" }.joined(separator: "; "))
+                    while !Task.isCancelled, self.window === window { try? await Task.sleep(for: .milliseconds(300)) }
+                    if !Task.isCancelled { note = "The display went away." }
+                }
+            } else {
+                note = "iPadOS draws this display in a way that this test doesn’t know."
+            }
+        } else if !Task.isCancelled { note = "The display didn’t come." }
+        Log.shared.add("Patches: \(note ?? "ended")")
+        await giveBack(nil)
+    }
+
+    /// Plays the same lines as a film, which the system may show on the display by itself, without a window of DuoLight.
+    private func playFilm() async {
+        if let url = Bundle.main.url(forResource: "lines", withExtension: "mp4") {
+            let player = AVPlayer(url: url)
+            player.isMuted = true
+            player.allowsExternalPlayback = true
+            player.usesExternalPlaybackWhileExternalScreenIsActive = true
+            player.externalPlaybackVideoGravity = .resizeAspect
+            player.preventsDisplaySleepDuringVideoPlayback = true
+            film = player
+            player.play()
+            for second in 1...30 {
+                try? await Task.sleep(for: .seconds(1))
+                if Task.isCancelled { break }
+                if player.currentItem?.status == .failed { note = "The film doesn’t play."; Log.shared.add("Film: \(player.currentItem?.error.map { "\($0)" } ?? "failed")"); break }
+                let isAlone = player.isExternalPlaybackActive
+                if filmIsAlone != isAlone { Log.shared.add("Film, second \(second): the display has it \(isAlone ? "to itself" : "only as a copy of this screen, or not at all")") }
+                filmIsAlone = isAlone
+            }
+            Log.shared.add("Film: ended after \(String(format: "%.1f", player.currentTime().seconds)) s")
+            player.pause()
+            player.replaceCurrentItem(with: nil)
+            film = nil
+        }
+        UIApplication.shared.isIdleTimerDisabled = false
+        job = nil
     }
 
     /// The display, or nil if it doesn't come within a few seconds.
@@ -170,4 +262,62 @@ private final class Pattern: UIViewController {
         return CGImage(width: wide, height: high, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: wide, space: CGColorSpaceCreateDeviceGray(),
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
+}
+
+/// Numbered squares of fine lines over the whole display, each point of them a point of what the system draws.
+private final class PatchPage: UIViewController {
+    override func loadView() { view = UIView(); view.backgroundColor = .black }
+
+    func show(_ all: [Shrink.Patch], period: Int, drawn: Size, scale: CGFloat) {
+        // In whole periods, so that the lines of each square meet the display's pixels in the same way.
+        let wide = drawn.width / period, high = drawn.height / period, columns = 6, rows = (all.count + columns - 1) / columns
+        let cell = (wide: wide / columns, high: high / rows), gap = max(1, cell.wide / 8), title = max(1, cell.high / 6)
+        let side = min(cell.wide - gap, cell.high - title - 1)
+        guard side > 0 else { return }
+        let point = { (periods: Int) in CGFloat(periods * period) / scale }
+        for (index, patch) in all.enumerated() {
+            let x = index % columns * cell.wide + gap / 2, y = index / columns * cell.high
+            let name = UILabel(frame: CGRect(x: point(x), y: point(y), width: point(side), height: point(title)))
+            name.text = "\(patch.number)"
+            name.textColor = .white
+            name.textAlignment = .center
+            name.font = .systemFont(ofSize: point(title) * 0.6, weight: .semibold)
+            view.addSubview(name)
+            guard let picture = Self.picture(patch.line, side: side * period) else { continue }
+            let square = UIImageView(image: UIImage(cgImage: picture, scale: scale, orientation: .up))
+            square.frame = CGRect(x: point(x), y: point(y + title), width: point(side), height: point(side))
+            square.layer.magnificationFilter = .nearest
+            square.layer.minificationFilter = .nearest
+            view.addSubview(square)
+        }
+    }
+
+    /// On the left lines that stand, on the right lines that lie.
+    private static func picture(_ line: [UInt8], side: Int) -> CGImage? {
+        guard !line.isEmpty, side > 0 else { return nil }
+        let half = side / 2, standing = (0..<half).flatMap { at -> [UInt8] in let one = line[at % line.count]; return [one, one, one, 255] }
+        var all = Data(capacity: side * side * 4)
+        for y in 0..<side {
+            let one = line[y % line.count]
+            all.append(contentsOf: standing)
+            for _ in half..<side { all.append(contentsOf: [one, one, one, 255]) }
+        }
+        guard let provider = CGDataProvider(data: all as CFData), let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
+        return CGImage(width: side, height: side, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: side * 4, space: space,
+                       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+    }
+}
+
+/// The film on this device. While the display has it to itself, the system shows nothing here.
+struct FilmView: UIViewRepresentable {
+    let player: AVPlayer
+    final class Screen: UIView {
+        override class var layerClass: AnyClass { AVPlayerLayer.self }
+    }
+    func makeUIView(context: Context) -> Screen {
+        let view = Screen()
+        (view.layer as? AVPlayerLayer)?.player = player
+        return view
+    }
+    func updateUIView(_ view: Screen, context: Context) { (view.layer as? AVPlayerLayer)?.player = player }
 }

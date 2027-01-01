@@ -167,7 +167,7 @@ The device shows no game meanwhile. It is nearly dark:
 - **The PC shows up twice** after changing between Sunshine and DuoShine: each has an identity of its own. Pair the new one and remove the old one from the menu at the top left.
 - **Stutter:** lower the bitrate. Connect the PC to the router by cable, and if you can, the device too.
 - **Speed of this device:** **ⓘ, Check decoding speed** measures how fast it decodes each codec, and chooses the faster of two ways for PyroWave.
-- **Fine lines are wavy on a connected display:** **ⓘ, Test display modes** shows lines of one pixel in each of the display's modes, and says in which iPadOS draws with the display's own pixels. It takes about two minutes.
+- **Fine lines are wavy on a connected display:** **ⓘ, Test display modes** shows lines of one pixel in each of the display's modes, and says in which iPadOS draws with the display's own pixels. It takes about two minutes. **Compare fine lines** shows numbered squares, each drawn to make up for one way in which iPadOS may shrink the picture: choose the most even one. **Play fine lines as a film** shows whether films are shrunk too. All three are in the report.
 - **Reporting a problem:** **ⓘ, Read the report** collects what happened since the app was opened. It contains no names, addresses or keys, and stays on the device until you share it.
 
 ## Current limits

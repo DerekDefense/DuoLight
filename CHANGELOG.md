@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-beta.27 (1 January 2027)
+
+- ***Compare fine lines***, under **ⓘ** while a display is connected. iPadOS draws some displays larger than they are and then shrinks the picture, and an app can't turn that off. But it can draw so that the right picture comes out, if it is known how iPadOS shrinks. The test shows numbered squares of fine lines, each drawn for one way. The one that looks even tells which it is.
+- ***Play fine lines as a film***, in the same place, shows whether iPadOS gives a film the display's own pixels, and whether the display has it to itself.
+- Fixed: *Test display modes* now says clearly when a mode was refused, and a report made after it names this device's screen again instead of the display's.
+
 ## 1.3.0-beta.26 (1 January 2027)
 
 - ***Test display modes***, under **ⓘ** while a display is connected. iPadOS can draw for a display at another size than the display has and then shrink it, which makes fine lines wavy however the picture gets there. The test goes through the display's modes, shows lines of one pixel in each, and writes down how large iPadOS draws. It changes nothing for games.
