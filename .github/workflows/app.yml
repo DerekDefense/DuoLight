@@ -1,0 +1,62 @@
+name: App
+
+# Every change: builds DuoLight.ipa for real devices, which finds the mistakes only Apple's tools can find. A release takes this file.
+# By hand: photographs screens on a simulator. Macs with Xcode 27 are scarce, so nothing here runs without a reason.
+on:
+  push:
+    paths: ["App/**", "Kit/**", "DuoLight*", "tools/make_ipa.sh", ".github/workflows/app.yml"]
+  workflow_dispatch:
+    inputs:
+      device:
+        description: "Which simulators to photograph, with commas between them"
+        required: true
+        default: iPhone Duo, iPad Pro 11-inch (M5)
+      stages:
+        description: "Which screens: see tools/check_on_mac.sh"
+        required: true
+        default: home@light home@dark tune@light pair@light
+      ipa:
+        description: "Build DuoLight.ipa too"
+        type: boolean
+        default: false
+
+concurrency:
+  group: app-${{ github.ref }}-${{ github.event_name }}-${{ inputs.device }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+permissions:
+  contents: read
+
+jobs:
+  # GitHub gives this up if no Mac is free within 15 minutes. Then run it again.
+  build:
+    if: github.event_name == 'push'
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: tools/make_ipa.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with: { name: DuoLight, path: DuoLight.ipa, if-no-files-found: error }
+
+  look:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: xcode-27
+    timeout-minutes: 60
+    env:
+      DEVICE: ${{ inputs.device }}
+      STAGES: ${{ inputs.stages }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - if: inputs.ipa
+        run: tools/make_ipa.sh
+      - if: inputs.ipa
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with: { name: DuoLight, path: DuoLight.ipa, if-no-files-found: error }
+      # Shorter than the job's own limit: a job that runs out of time loses its log, and the pictures with it.
+      - timeout-minutes: 45
+        run: read -ra stages <<<"$STAGES"; tools/check_on_mac.sh "$DEVICE" "${stages[@]}"

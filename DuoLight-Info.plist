@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>DuoLightNumber</key><string>$(MARKETING_VERSION)$(PRERELEASE)</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
+	<key>UIWhitePointAdaptivityStyle</key><string>UIWhitePointAdaptivityStyleGame</string>
+	<key>NSLocalNetworkUsageDescription</key><string>To find your PC and play its games. DuoLight talks to nothing else.</string>
+	<key>NSBonjourServices</key><array><string>_nvstream._tcp</string><string>_duolight-wake._udp</string></array>
+	<key>GCSupportsControllerUserInteraction</key><true/>
+	<key>GCSupportsGameMode</key><true/>
+	<key>LSSupportsGameMode</key><true/>
+	<key>GCSupportedGameControllers</key><array><dict><key>ProfileName</key><string>ExtendedGamepad</string></dict></array>
+	<key>GCSupportsMultipleMicroGamepads</key><false/>
+	<key>UIApplicationSceneManifest</key><dict><key>UIApplicationSupportsMultipleScenes</key><true/><key>UISceneConfigurations</key><dict/></dict>
+	<key>ITSAppUsesNonExemptEncryption</key><false/>
+</dict>
+</plist>

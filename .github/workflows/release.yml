@@ -1,0 +1,98 @@
+name: Release
+
+# Prepares a numbered DuoLight.ipa for DuoLoader, or anything else that signs an IPA with your own Apple account. Started by hand:
+# Actions, Release, Run workflow. The IPA is the one that the App workflow built from the same source with the same tools.
+# The result is a draft that nobody else sees. DuoSign, on the Mac of the person who has the key, checks where it comes from, signs
+# it and publishes it (docs/development.md). Until then a number can be prepared again. A number such as 1.0.1-beta.1 makes a prerelease,
+# which GitHub marks as one and DuoLoader offers only to people who chose to include them.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The new number, such as 1.0.1, or 1.0.1-beta.1 for a prerelease"
+        required: true
+      changes:
+        description: "What is new, in a sentence or two"
+        required: true
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  number:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.built.outputs.run }}
+    permissions:
+      contents: read
+      actions: read
+    env:
+      VERSION: ${{ inputs.version }}
+      DEFAULT: ${{ github.event.repository.default_branch }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: tools/number.sh
+      - id: built
+        run: run=$(tools/built.sh); echo "built in run ${run:-none yet}"; echo "run=$run" >>"$GITHUB_OUTPUT"
+
+  # Only if that hasn't happened yet. GitHub gives this up if no Mac is free within 15 minutes. Then run it again.
+  build:
+    needs: number
+    if: needs.number.outputs.run == ''
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: tools/make_ipa.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with: { name: DuoLight, path: DuoLight.ipa, if-no-files-found: error }
+
+  publish:
+    needs: [number, build]
+    if: ${{ !cancelled() && needs.number.result == 'success' && (needs.build.result == 'success' || needs.build.result == 'skipped') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ inputs.version }}
+      CHANGES: ${{ inputs.changes }}
+      RUN: ${{ needs.number.outputs.run || github.run_id }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with: { name: DuoLight, run-id: "${{ env.RUN }}", github-token: "${{ github.token }}" }
+      # The number that the app itself shows
+      - run: |
+          said=$(unzip -p DuoLight.ipa Payload/DuoLight.app/Info.plist | python3 -c 'import plistlib, sys; print(plistlib.loads(sys.stdin.buffer.read()).get("DuoLightNumber"))')
+          [[ $said == "$VERSION" ]] || { echo "::error::The app says $said and not $VERSION."; exit 1; }
+      - run: |
+          { echo "# $GITHUB_REPOSITORY $VERSION"; echo "# made from $GITHUB_SHA"; sha256sum DuoLight.ipa; } >checksums.txt; cat checksums.txt
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4
+        with: { subject-path: "DuoLight.ipa, checksums.txt" }
+      - run: |
+          kind=; [[ $VERSION != *-* ]] || kind=--prerelease
+          {
+            printf '%s\n\n' "$CHANGES"
+            [[ -z $kind ]] || printf '**This is a prerelease,** for trying out what comes next. In DuoLoader, turn on *Include prereleases* for DuoLight to be offered it.\n\n'
+            echo "**For** iPhone and iPad with iOS or iPadOS 27.1 or later."
+            printf '\n**To install:** paste `https://github.com/%s` into DuoLoader on your Mac, choose your devices, and press Install. The file is unsigned, so it is signed with your own Apple account on the way. It cannot be opened on the iPhone itself.\n\n' "$GITHUB_REPOSITORY"
+            printf 'Made from the source at %s, in [this run](%s/%s/actions/runs/%s). `checksums.txt` is signed by its maker: see [Verifying a release](https://github.com/%s/blob/main/docs/security.md#verifying-a-release).\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$RUN" "$GITHUB_REPOSITORY"
+          } >notes.md
+          [[ $(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null) != true ]] || gh release delete "v$VERSION" --yes # an earlier draft of this number
+          gh release create "v$VERSION" --draft ${kind:+"$kind"} --target "$GITHUB_SHA" --title "DuoLight $VERSION" --notes-file notes.md DuoLight.ipa checksums.txt
+          printf 'DuoLight %s waits in DuoSign to be signed and published. Made from %s.\n' "$VERSION" "${GITHUB_SHA:0:7}" | tee -a "$GITHUB_STEP_SUMMARY"

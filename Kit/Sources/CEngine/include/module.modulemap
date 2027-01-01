@@ -1,0 +1,5 @@
+module CEngine {
+    header "Limelight.h"
+    header "duo.h"
+    export *
+}
