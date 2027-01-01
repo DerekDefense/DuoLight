@@ -103,6 +103,12 @@ final class ResolutionTests: XCTestCase {
 
     func testAutomaticNeverAsksForMoreThan4KOfADisplay() {
         XCTAssertEqual(size("auto", Size(6016, 3384), largest: DisplayMode.largest), Size(3840, 2160))
+        // What an iPad Pro gave a 4K television, and what an exact picture needs.
+        XCTAssertFalse(DisplayMode.isExact(Size(3840, 2160), points: (3008, 1692), scale: 2))
+        XCTAssertTrue(DisplayMode.isExact(Size(3840, 2160), points: (1920, 1080), scale: 2))
+        XCTAssertTrue(DisplayMode.isExact(Size(3840, 2160), points: (3840, 2160), scale: 1))
+        XCTAssertEqual(DisplayMode.detour([Size(1280, 720), Size(1920, 1080), Size(1920, 1200), Size(2560, 1440), Size(3840, 2160), Size(5120, 2880)], to: Size(3840, 2160)), Size(2560, 1440))
+        XCTAssertNil(DisplayMode.detour([Size(1920, 1200), Size(3840, 2160)], to: Size(3840, 2160)))
         XCTAssertEqual(size("auto", Size(2560, 1440), largest: DisplayMode.largest), Size(2560, 1440))
         XCTAssertEqual(size("auto", Size(5120, 1440), largest: DisplayMode.largest), Size(5120, 1440), "wider than 4K, with fewer pixels")
         XCTAssertEqual(size("auto", Size(7680, 2160), largest: DisplayMode.largest), Size(5430, 1528), "the shape stays")

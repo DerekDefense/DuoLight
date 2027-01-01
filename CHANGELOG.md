@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-beta.24 (1 January 2027)
+
+- Fixed: **with *Way to the display* on *Video*, a game was darker than with *Standard*.** A display shows a video as bright as it says it is, where DuoLight wrote ordinary white as 100 nits instead of 203.
+- **On a display, DuoLight chooses the mode itself before a game begins,** also if it is the one that is there already. An iPad otherwise puts the picture together larger than the display and then shrinks it, which makes fine lines wavy. If that doesn't help, it goes through another mode and back once, for which the display turns black for a moment.
+- **Reports** say whether the display then got a picture with its own pixels.
+
 ## 1.3.0-beta.23 (1 January 2027)
 
 - **Way to the display,** under *Resolution* while a display has the game. iPadOS can enlarge what an app draws for a display and then shrink it again, which makes fine lines wavy although the size is right. *Video*, the new standard, hands the game over as a film's pictures instead. *Video, 4:2:0* does the same with less colour, and *Standard* is the way it was. It changes at once.

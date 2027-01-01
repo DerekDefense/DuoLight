@@ -111,9 +111,17 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         let screen = scene.screen
         Self.say(screen, "Big display")
         Log.shared.add("Big display: \(Self.hdrWords(screen))")
-        // Before the window is made.
-        Self.take(Model.shared.player.displayHeight, on: screen)
         screen.overscanCompensation = .none
+        // The mode can only be chosen before there is a window.
+        Task { [weak self, weak scene] in
+            await Self.settle(Model.shared.player.displayHeight, on: screen)
+            guard let self, let scene, scene.activationState != .unattached else { return }
+            self.open(scene)
+        }
+    }
+
+    private func open(_ scene: UIWindowScene) {
+        let screen = scene.screen
         let window = UIWindow(windowScene: scene)
         window.rootViewController = UIHostingController(rootView: Shaded { BigDisplayView() }.environment(Model.shared).environment(Model.shared.player).preferredColorScheme(.dark))
         window.isHidden = false
@@ -121,6 +129,34 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         Self.current = self
         Model.shared.bigDisplay = true
         Model.shared.player.displayWish = { [weak screen] height in if let screen { Self.take(height, on: screen) } }
+    }
+
+    /// Chooses the mode, also if it is the one that there is. An iPad gives a display that nobody chose a mode for the points of its second desktop,
+    /// and then shrinks the picture (`DisplayMode.isExact`). If a plain choice doesn't change that, it goes through another mode and back.
+    /// Where that didn't help either it isn't done again by this version, as the display goes black for it.
+    private static func settle(_ height: Int?, on screen: UIScreen) async {
+        let size = { (mode: UIScreenMode) in Size(Int(mode.size.width), Int(mode.size.height)) }
+        let modes = screen.availableModes.map(size)
+        guard let wanted = DisplayMode.choose(modes, current: screen.currentMode.map(size), height: height) else { return }
+        let isExact = { DisplayMode.isExact(wanted, points: (Double(screen.bounds.width), Double(screen.bounds.height)), scale: Double(screen.scale)) }
+        func choose(_ one: Size) async {
+            guard let mode = screen.availableModes.first(where: { size($0) == one }) else { return }
+            screen.currentMode = mode
+            // Until the system has followed, but not for long: the game waits for the display.
+            for _ in 0..<8 {
+                try? await Task.sleep(for: .milliseconds(100))
+                if screen.currentMode.map(size) == one, one != wanted || isExact() { return }
+            }
+        }
+        guard screen.currentMode.map(size) != wanted || !isExact() else { return }
+        await choose(wanted)
+        say(screen, "Display mode chosen, \(isExact() ? "exact" : "still shrunk")")
+        let note = "displayDetourFailed", key = "\(AboutView.number) \(wanted.text)"
+        guard !isExact(), UserDefaults.standard.string(forKey: note) != key, let other = DisplayMode.detour(modes, to: wanted) else { return }
+        await choose(other)
+        await choose(wanted)
+        say(screen, "Display mode chosen by way of \(other.text), \(isExact() ? "exact" : "still shrunk")")
+        if !isExact() { UserDefaults.standard.set(key, forKey: note) }
     }
 
     /// The mode for a picture of this height: see `DisplayMode`.

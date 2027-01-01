@@ -487,7 +487,7 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
     private enum Result {
         case ordinary, pq, light, filmPQ, film
         var isBright: Bool { self != .ordinary && self != .film }
-        var number: Float { switch self { case .ordinary, .film: 0; case .pq, .filmPQ: 1; case .light: 2 } }
+        var number: Float { switch self { case .ordinary, .film: 0; case .pq: 1; case .light: 2; case .filmPQ: 3 } }
     }
 
     /// HDR is given as light, where 1 is ordinary white by definition. In PQ, the format it arrives in, Core Animation takes 100 nits for ordinary

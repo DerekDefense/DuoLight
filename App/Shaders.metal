@@ -9,7 +9,7 @@ struct Look {
     float4 taste;                   // brightness, vividness, shadows, edge lift
     float4 luma;                    // brightness plane: width, height; colour plane: width, height
     float4 flags;                   // separate planes, HDR, crisp, imitate (1: 4:2:0, 2: SDR)
-    float4 result;                  // what the layer takes (0: an ordinary picture, 1: PQ, 2: light, where 1 is ordinary white), the picture's brightest, the screen's room (0: not known)
+    float4 result;                  // what the layer takes (0: an ordinary picture, 1: PQ, 2: light, where 1 is ordinary white, 3: PQ as a video on a display has it), the picture's brightest, the screen's room (0: not known)
 };
 
 struct Corner { float4 position [[position]]; float2 at; };
@@ -114,8 +114,8 @@ static float3 painted(float2 at, constant Look &look, texture2d<float> y, textur
         }
         if (look.result.z > 0) lin = fit(lin, look.result.y, look.result.z);
         if (look.result.x == 2) return lin;
-        // Core Animation takes 100 nits of PQ for ordinary white, not 203, also in a video.
-        rgb = look.result.x == 1 ? toPQ(lin * 100 / 10000) : pow(lin, 1 / 2.2);
+        // In a layer's PQ, Core Animation takes 100 nits for ordinary white, not 203. A video on a display says how bright it is in nits.
+        rgb = look.result.x == 1 ? toPQ(lin * 100 / 10000) : look.result.x == 3 ? toPQ(lin * 203 / 10000) : pow(lin, 1 / 2.2);
     }
     return saturate(rgb);
 }
@@ -172,6 +172,6 @@ fragment VideoOut plateVideo(Corner in [[stage_in]], constant PlatePlace &place 
     if (place.how.x == 0) return written(rgb, over.a, to);
     const float3x3 wide = float3x3(float3(0.6274, 0.0691, 0.0164), float3(0.3293, 0.9195, 0.0880), float3(0.0433, 0.0114, 0.8956));
     // As opaque as it takes for ordinary white behind it to come out as it does on an ordinary screen.
-    float white = 100.0 / 10000, left = toPQ(float3(white * pow(1 - over.a, 2.2))).x / toPQ(float3(white)).x;
+    float white = 203.0 / 10000, left = toPQ(float3(white * pow(1 - over.a, 2.2))).x / toPQ(float3(white)).x;
     return written(toPQ(wide * pow(rgb, 2.2) * white), 1 - saturate(left), to);
 }
