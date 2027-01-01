@@ -43,6 +43,7 @@ public struct KnobInfo: Identifiable, Sendable {
         case .everyChannel: "Force surround"
         case .slowMegabits: "Slow Wi-Fi"
         case .output: "Display"
+        case .correction: "Correction"
         default: name
         }
     }
@@ -54,6 +55,7 @@ public struct KnobInfo: Identifiable, Sendable {
         case .slowMegabits: setup.byCable != true
         case .forceHDR: setup.flag(.hdr)
         case .output: setup.onDisplay == true
+        case .correction: setup.onDisplay == true && setup.choice(.output) == "corrected"
         default: true
         }
     }
@@ -146,8 +148,10 @@ public enum Dials {
                      range: .choices([("whole", "Fit the screen"), ("wide", "16:9, whole picture"), ("fill", "16:9, fill")]), effect: .fromPC),
             KnobInfo(knob: .ownScreen, name: "The PC's screen", look: "The game gets a screen of exactly this device's size, speed and HDR. The TV goes dark while you play and comes back when you leave. Needs DuoShine on SteamOS.",
                      range: .choices([("own", "Made for this device"), ("tv", "Same as the TV")]), effect: .fromPC),
-            KnobInfo(knob: .output, name: "Way to the display", look: "iPadOS enlarges what an app draws for a display and shrinks it again, which makes fine lines wavy. Take over asks it to set the display up for the game alone, and the display may turn black for a moment. Straight through leaves DuoLight’s own drawing out: no HDR brightness, no figures, and not with PyroWave. If something looks wrong, try the others.",
-                     range: .choices([("own", "Take over"), ("plain", "Standard"), ("video", "Video"), ("half", "Video, 4:2:0"), ("direct", "Straight through")]), effect: .atOnce),
+            KnobInfo(knob: .output, name: "Way to the display", look: "iPadOS enlarges what an app draws for a display and shrinks it again, which makes fine lines wavy. Corrected draws the picture so that it comes out right after that, and works with every codec. Take over asks it to set the display up for the game alone, and the display may turn black for a moment. Straight through leaves DuoLight’s own drawing out: no HDR brightness, no figures, and not with PyroWave. If something looks wrong, try the others.",
+                     range: .choices([("own", "Take over"), ("plain", "Standard"), ("corrected", "Corrected"), ("video", "Video"), ("half", "Video, 4:2:0"), ("direct", "Straight through")]), effect: .atOnce),
+            KnobInfo(knob: .correction, name: "Correction strength", look: "Look at small text and thin lines. Too low is soft, too high puts thin pale or dark lines around edges. Begin with 3.",
+                     range: .steps(Shrink.strengths.map(Double.init), unit: ""), effect: .atOnce),
             KnobInfo(knob: .upscale, name: "Enlarging", look: "Only matters when the picture has fewer pixels than the screen. Crisp keeps edges tighter; it can make noise tighter too.",
                      range: .choices([("smooth", "Smooth"), ("crisp", "Crisp")]), effect: .atOnce),
             KnobInfo(knob: .sharpen, name: "Edge lift", look: "Lifts soft edges. Pale outlines around things mean too much.",

@@ -22,6 +22,8 @@ public enum Knob: String, CaseIterable, Codable, CodingKeyRepresentable, Sendabl
     case slowMegabits
     /// By which of the system's ways the picture gets to a connected display: as a video, or as an app's drawing.
     case output
+    /// How strongly the system's shrinking is made up for, 1 to 5, where the way is the corrected one.
+    case correction
 
     /// What a setting goes by. Each has one home, so nothing has to be set twice.
     public enum Home: Sendable { case way, screen, everywhere }
@@ -106,7 +108,7 @@ public struct Setup: Equatable, Codable, Sendable {
             .rumble: .number(100), .triggerStrength: .number(100), .deadZone: .number(5), .motion: .flag(true),
             .touchpad: .flag(true), .light: .flag(true), .swapButtons: .flag(false), .holdForSteam: .flag(true),
             .waveMegabits: .number(500), .ownScreen: .choice("own"), .peak: .number(0), .accurate: .flag(true), .everyChannel: .flag(false),
-            .slowMegabits: .number(0), .forceHDR: .flag(false), .output: .choice("own"),
+            .slowMegabits: .number(0), .forceHDR: .flag(false), .output: .choice("own"), .correction: .number(3),
         ])
         if way == .cable { setup.byCable = true }
         if screen == .display { setup.onDisplay = true }

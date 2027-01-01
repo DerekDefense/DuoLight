@@ -36,6 +36,10 @@ final class VideoColoursTests: XCTestCase {
         for screen in Screen.allCases {
             XCTAssertEqual(Dials.info(.output).isShown(in: Setups().setup(at: Place(screen, .wireless), game: nil)), screen == .display)
         }
-        XCTAssertEqual(Setup.standard(for: .display).choice(.output), "own")
+        var setup = Setup.standard(for: .display)
+        XCTAssertEqual(setup.choice(.output), "own")
+        XCTAssertFalse(Dials.info(.correction).isShown(in: setup))
+        setup[.output] = .choice("corrected")
+        XCTAssertTrue(Dials.info(.correction).isShown(in: setup))
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-beta.28 (1 January 2027)
+
+- ***Way to the display* has *Corrected*.** iPadOS draws some displays larger than they are and then shrinks the picture, which makes fine lines wavy. *Corrected* draws the game so that it comes out right after that. It works with every codec, in full colour, and changes at once. Fine detail comes much closer to the display's own pixels. Single bright pixels, such as white lines of one pixel, can't come out exact.
+- ***Correction strength***, below it, has five steps from softer to sharper, as it isn't known exactly how iPadOS shrinks. It changes at once too.
+- **Reports** say how long the graphics chip takes for a corrected picture, and how many were done too late.
+
 ## 1.3.0-beta.27 (1 January 2027)
 
 - ***Compare fine lines***, under **ⓘ** while a display is connected. iPadOS draws some displays larger than they are and then shrinks the picture, and an app can't turn that off. But it can draw so that the right picture comes out, if it is known how iPadOS shrinks. The test shows numbered squares of fine lines, each drawn for one way. The one that looks even tells which it is.

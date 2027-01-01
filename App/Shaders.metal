@@ -9,7 +9,7 @@ struct Look {
     float4 taste;                   // brightness, vividness, shadows, edge lift
     float4 luma;                    // brightness plane: width, height; colour plane: width, height
     float4 flags;                   // separate planes, HDR, crisp, imitate (1: 4:2:0, 2: SDR)
-    float4 result;                  // what the layer takes (0: an ordinary picture, 1: PQ, 2: light, where 1 is ordinary white, 3: PQ as a video on a display has it), the picture's brightest, the screen's room (0: not known)
+    float4 result;                  // what the layer takes (0: an ordinary picture, 1: PQ, 2: light, where 1 is ordinary white, 3: PQ as a video on a display has it, 4: HDR in an ordinary screen's numbers, which go on above 1), the picture's brightest, the screen's room (0: not known)
 };
 
 struct Corner { float4 position [[position]]; float2 at; };
@@ -114,6 +114,7 @@ static float3 painted(float2 at, constant Look &look, texture2d<float> y, textur
         }
         if (look.result.z > 0) lin = fit(lin, look.result.y, look.result.z);
         if (look.result.x == 2) return lin;
+        if (look.result.x == 4) return pow(lin, 1 / 2.2);
         // In a layer's PQ, Core Animation takes 100 nits for ordinary white, not 203. A video on a display says how bright it is in nits.
         rgb = look.result.x == 1 ? toPQ(lin * 100 / 10000) : look.result.x == 3 ? toPQ(lin * 203 / 10000) : pow(lin, 1 / 2.2);
     }
@@ -142,6 +143,29 @@ fragment VideoOut paintVideo(Corner in [[stage_in]], constant Look &look [[buffe
     return written(painted(in.at, look, y, cb, cr), 1, to);
 }
 
+// Mirrors `Step` in Corrected.swift. Points and pixels of a period, whether it goes down, and what the layer takes, as in `Look`; -1 for the first
+// step, which goes on to the second.
+struct Step { int4 how; };
+
+// `Shrink.Correction.drawn`, in one direction. All in numbers, as the system shrinks those.
+fragment float4 correct(Corner in [[stage_in]], constant Step &step [[buffer(0)]], constant int *first [[buffer(1)]], constant float4 *weights [[buffer(2)]],
+                        texture2d<float> picture [[texture(0)]]) {
+    int2 at = int2(in.position.xy);
+    bool down = step.how.z > 0;
+    int along = down ? at.y : at.x, row = along % step.how.x, from = first[row] + along / step.how.x * step.how.y;
+    int last = int(down ? picture.get_height() : picture.get_width()) - 1;
+    float4 near = weights[row * 2], far = weights[row * 2 + 1];
+    float3 sum = 0;
+    for (int i = 0; i < 8; i++) {
+        int pixel = clamp(from + i, 0, last);
+        sum += (i < 4 ? near[i] : far[i - 4]) * picture.read(uint2(down ? int2(at.x, pixel) : int2(pixel, at.y))).rgb;
+    }
+    if (step.how.w < 0) return float4(sum, 1);
+    if (step.how.w == 0) return float4(saturate(sum), 1);
+    float3 light = pow(max(sum, 0), 2.2);
+    return float4(step.how.w == 1 ? toPQ(light * 100 / 10000) : light, 1);
+}
+
 // Mirrors `PlatePlace` in GameView.swift.
 struct PlatePlace { float4 frame; float4 how; };     // where on the target, 0 to 1: x, y, width, height; what the layer takes, as in `Look`
 
@@ -160,6 +184,7 @@ fragment float4 plate(Corner in [[stage_in]], constant PlatePlace &place [[buffe
     const float3x3 wide = float3x3(float3(0.6274, 0.0691, 0.0164), float3(0.3293, 0.9195, 0.0880), float3(0.0433, 0.0114, 0.8956));
     float3 light = wide * pow(saturate(over.rgb), 2.2);
     if (place.how.x == 1) return float4(toPQ(light / 100) * over.a, over.a);
+    if (place.how.x == 4) return float4(pow(light, 1 / 2.2) * over.a, over.a);
     return float4(light, 1 - pow(saturate(1 - over.a), 2.2));
 }
 

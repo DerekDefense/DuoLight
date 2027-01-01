@@ -79,6 +79,70 @@ public enum Shrink {
         return found
     }
 
+    /// What undoes the shrinking for any picture, as it is drawn: each point is a mix of eight pixels, always the same ones after a period. It is
+    /// for one direction, and the other comes after it.
+    public struct Correction: Equatable, Sendable {
+        public static let reach = 8
+        public let points: Int, pixels: Int
+        /// The first of each point's pixels, in the first period. Can be before the picture.
+        public let first: [Int]
+        /// Eight for each point, which add up to 1.
+        public let weights: [Double]
+
+        /// A line of numbers, drawn. Beyond an end the last pixel goes on.
+        public func drawn(_ line: [Double], points all: Int) -> [Double] {
+            (0..<all).map { at in
+                let row = at % points, from = first[row] + at / points * pixels
+                return (0..<Self.reach).reduce(0) { $0 + weights[row * Self.reach + $1] * line[min(max(from + $1, 0), line.count - 1)] }
+            }
+        }
+    }
+
+    public static let strengths = 1...5
+
+    /// The middle strength is made for `lanczos2`, over the numbers, which looked the most even on an iPad. The higher ones take the system's filter
+    /// for softer than that and lift fine detail more, the lower ones are on the way to no correction.
+    public static func correction(points: Int, pixels: Int, strength: Int) -> Correction {
+        // A short period is taken several times, so that a pixel doesn't meet itself from the other side.
+        let times = max(1, (24 + pixels - 1) / pixels), points = points * times, pixels = pixels * times, by = Double(points) / Double(pixels), reach = Correction.reach
+        let middles = (0..<points).map { (Double($0) + 0.5) / by - 0.5 }, first = middles.map { Int($0.rounded(.down)) - reach / 2 + 1 }
+        func made(for filter: Filter) -> [Double] {
+            let all = inverse(matrix(filter, points: points, pixels: pixels))
+            return (0..<points).flatMap { point -> [Double] in
+                let near = (0..<reach).map { all[point][((first[point] + $0) % pixels + pixels) % pixels] }, sum = near.reduce(0, +)
+                return near.map { $0 / sum }
+            }
+        }
+        let plain = (0..<points).flatMap { point in (0..<reach).map { max(0, 1 - abs(Double(first[point] + $0) - middles[point])) } }
+        let usual = made(for: .lanczos2), mix = { (a: [Double], b: [Double], part: Double) in zip(a, b).map { $0 + ($1 - $0) * part } }
+        let weights = switch strength {
+        case ...1: mix(plain, usual, 0.5)
+        case 2: mix(plain, usual, 0.75)
+        case 3: usual
+        case 4: made(for: .softCubic)
+        default: mix(usual, made(for: .softCubic), 1.5)
+        }
+        return Correction(points: points, pixels: pixels, first: first, weights: weights)
+    }
+
+    /// The smallest answer that comes close: a row for each point, a column for each pixel. To come closer still would take wild numbers.
+    private static func inverse(_ matrix: [[Double]], calm: Double = 0.02) -> [[Double]] {
+        let pixels = matrix.count, points = matrix[0].count
+        // By way of the pixels, as those are fewer: A' (A A' + calm)^-1.
+        var left = (0..<pixels).map { i in (0..<pixels).map { j in zip(matrix[i], matrix[j]).reduce(i == j ? calm : 0) { $0 + $1.0 * $1.1 } } }
+        var right = (0..<pixels).map { i in (0..<pixels).map { $0 == i ? 1.0 : 0 } }
+        for i in 0..<pixels {
+            let by = left[i][i]
+            for j in 0..<pixels { left[i][j] /= by; right[i][j] /= by }
+            for k in 0..<pixels where k != i {
+                let much = left[k][i]
+                if much == 0 { continue }
+                for j in 0..<pixels { left[k][j] -= much * left[i][j]; right[k][j] -= much * right[i][j] }
+            }
+        }
+        return (0..<points).map { point in (0..<pixels).map { pixel in (0..<pixels).reduce(0) { $0 + matrix[$1][point] * right[$1][pixel] } } }
+    }
+
     /// Light to the number that stands for it in sRGB, and back.
     public static func number(_ light: Double) -> Double { light <= 0.0031308 ? light * 12.92 : 1.055 * pow(light, 1 / 2.4) - 0.055 }
     public static func light(_ number: Double) -> Double { number <= 0.04045 ? number / 12.92 : pow((number + 0.055) / 1.055, 2.4) }
