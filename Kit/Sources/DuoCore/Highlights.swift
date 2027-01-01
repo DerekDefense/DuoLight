@@ -33,15 +33,6 @@ public struct Highlights: Sendable, Equatable {
         return (max(made, wished, own) / 203, min(known ?? .infinity, wished / 203))
     }
 
-    /// How ordinary white is given to the system, where 1 is the usual.
-    ///
-    /// For its own screen, and wherever it names a headroom, the system makes ordinary white as bright as it sees fit. A display that gets HDR
-    /// although the system says it can't (`isForced`) is sent 1 as 100 nits. HDR pictures count on 203, so there everything would be half as
-    /// bright as it was made: a display that ends at 2,200 nits ended at what the picture calls more than 4,000.
-    public static func white(headroom: Double, isOwn: Bool, isForced: Bool) -> Double {
-        isForced && !isOwn && !(headroom > 1.1) ? 2.03 : 1
-    }
-
     /// How bright something that was meant to be `value` is shown, in a picture that goes up to `peak`, with `room` on the screen.
     public static func fit(_ value: Double, peak: Double, room: Double) -> Double {
         let start = room * knee

@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.0-beta.23 (1 January 2027)
+
+- **Way to the display,** under *Resolution* while a display has the game. iPadOS can enlarge what an app draws for a display and then shrink it again, which makes fine lines wavy although the size is right. *Video*, the new standard, hands the game over as a film's pictures instead. *Video, 4:2:0* does the same with less colour, and *Standard* is the way it was. It changes at once.
+- **Reports** say which way the picture takes to a display, and how many pictures the system showed without putting them together with anything else.
+- Fixed: **on a big display with *Force HDR*, everything was twice as bright as it was made.** That came with beta 22, whose reason for it was wrong: iPadOS gives such a display ordinary white as it does any other. A test picture that seemed to end at more than 4,000 nits on a TV that reaches 2,200 did so because of the TV's picture mode for the iPad's input. See *Force HDR* in the guide.
+
 ## 1.3.0-beta.22 (1 January 2027)
 
 - Fixed: **HDR was only half as bright on a big display with *Force HDR*.** iPadOS sends ordinary white to such a display at 100 nits, and HDR pictures count on 203. So a TV that reaches 2,200 nits seemed to end at more than 4,000. DuoLight now makes up for it, and everything has the brightness it was made with, the figures over the game too. The device's own screen stays as it was.

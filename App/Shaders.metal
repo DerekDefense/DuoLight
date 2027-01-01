@@ -9,7 +9,7 @@ struct Look {
     float4 taste;                   // brightness, vividness, shadows, edge lift
     float4 luma;                    // brightness plane: width, height; colour plane: width, height
     float4 flags;                   // separate planes, HDR, crisp, imitate (1: 4:2:0, 2: SDR)
-    float4 result;                  // what the layer takes (0: an ordinary picture, 1: PQ, 2: light, where 1 is ordinary white), the picture's brightest, the screen's room (0: not known), what ordinary white is given as
+    float4 result;                  // what the layer takes (0: an ordinary picture, 1: PQ, 2: light, where 1 is ordinary white, 3: PQ as videos have it), the picture's brightest, the screen's room (0: not known)
 };
 
 struct Corner { float4 position [[position]]; float2 at; };
@@ -53,9 +53,8 @@ static float2 colour(texture2d<float> cb, texture2d<float> cr, bool separate, fl
     return separate ? float2(cb.sample(smooth_, uv).r, cr.sample(smooth_, uv).r) : cb.sample(smooth_, uv).rg;
 }
 
-fragment float4 paint(Corner in [[stage_in]], constant Look &look [[buffer(0)]],
-                      texture2d<float> y [[texture(0)]], texture2d<float> cb [[texture(1)]], texture2d<float> cr [[texture(2)]]) {
-    float2 uv = look.area.xy + in.at * look.area.zw;
+static float3 painted(float2 at, constant Look &look, texture2d<float> y, texture2d<float> cb, texture2d<float> cr) {
+    float2 uv = look.area.xy + at * look.area.zw;
     bool separate = look.flags.x > 0, hdr = look.flags.y > 0;
     float2 size = look.luma.xy, small = look.luma.zw;
 
@@ -114,16 +113,37 @@ fragment float4 paint(Corner in [[stage_in]], constant Look &look [[buffer(0)]],
             lin = wide * saturate(lin);
         }
         if (look.result.z > 0) lin = fit(lin, look.result.y, look.result.z);
-        if (look.result.x != 0) lin *= look.result.w;
-        if (look.result.x == 2) return float4(lin, 1);
-        // Core Animation takes 100 nits of PQ for ordinary white, not 203.
-        rgb = look.result.x == 1 ? toPQ(lin * 100 / 10000) : pow(lin, 1 / 2.2);
+        if (look.result.x == 2) return lin;
+        // Core Animation takes 100 nits of PQ for ordinary white, not 203. A video says how bright it is in nits.
+        rgb = look.result.x == 1 ? toPQ(lin * 100 / 10000) : look.result.x == 3 ? toPQ(lin * 203 / 10000) : pow(lin, 1 / 2.2);
     }
-    return float4(saturate(rgb), 1);
+    return saturate(rgb);
+}
+
+fragment float4 paint(Corner in [[stage_in]], constant Look &look [[buffer(0)]],
+                      texture2d<float> y [[texture(0)]], texture2d<float> cb [[texture(1)]], texture2d<float> cr [[texture(2)]]) {
+    return float4(painted(in.at, look, y, cb, cr), 1);
+}
+
+// Mirrors `VideoColours` in DuoCore: brightness, blue and red, each as a row for red, green, blue and one.
+struct VideoColours { float4 brightness, blue, red; };
+struct VideoOut { float4 light [[color(0)]]; float4 colour [[color(1)]]; };
+
+// A video's two planes at once. `over`: how opaque it is, already multiplied in.
+static VideoOut written(float3 rgb, float over, constant VideoColours &to) {
+    float4 v = float4(rgb, 1);
+    // Ten bits, at the top of sixteen.
+    float3 stored = round(float3(dot(to.brightness, v), dot(to.blue, v), dot(to.red, v)) * 65535 / 64) * 64 / 65535;
+    return { float4(stored.x, 0, 0, 1) * over, float4(stored.yz, 0, 1) * over };
+}
+
+fragment VideoOut paintVideo(Corner in [[stage_in]], constant Look &look [[buffer(0)]], constant VideoColours &to [[buffer(1)]],
+                             texture2d<float> y [[texture(0)]], texture2d<float> cb [[texture(1)]], texture2d<float> cr [[texture(2)]]) {
+    return written(painted(in.at, look, y, cb, cr), 1, to);
 }
 
 // Mirrors `PlatePlace` in GameView.swift.
-struct PlatePlace { float4 frame; float4 how; };     // where on the target, 0 to 1: x, y, width, height; what the layer takes and what white is given as, as in `Look`
+struct PlatePlace { float4 frame; float4 how; };     // where on the target, 0 to 1: x, y, width, height; what the layer takes, as in `Look`
 
 vertex Corner platePlace(uint id [[vertex_id]], constant PlatePlace &place [[buffer(0)]]) {
     float2 at = float2(id & 1, id >> 1), on = place.frame.xy + at * place.frame.zw;
@@ -138,7 +158,20 @@ fragment float4 plate(Corner in [[stage_in]], constant PlatePlace &place [[buffe
     // The system mixes its views in values as an ordinary screen has them. Mixed as light, dark glass would let far more through, so it is
     // made as much more opaque as it takes to look the same.
     const float3x3 wide = float3x3(float3(0.6274, 0.0691, 0.0164), float3(0.3293, 0.9195, 0.0880), float3(0.0433, 0.0114, 0.8956));
-    float3 light = wide * pow(saturate(over.rgb), 2.2) * place.how.y;
+    float3 light = wide * pow(saturate(over.rgb), 2.2);
     if (place.how.x == 1) return float4(toPQ(light / 100) * over.a, over.a);
     return float4(light, 1 - pow(saturate(1 - over.a), 2.2));
+}
+
+// The same for a video.
+fragment VideoOut plateVideo(Corner in [[stage_in]], constant PlatePlace &place [[buffer(0)]], constant VideoColours &to [[buffer(1)]], texture2d<float> figures [[texture(0)]]) {
+    constexpr sampler exact(filter::nearest, address::clamp_to_edge);
+    float4 over = figures.sample(exact, in.at);
+    if (over.a <= 0) return { float4(0), float4(0) };
+    float3 rgb = saturate(over.rgb / over.a);
+    if (place.how.x == 0) return written(rgb, over.a, to);
+    const float3x3 wide = float3x3(float3(0.6274, 0.0691, 0.0164), float3(0.3293, 0.9195, 0.0880), float3(0.0433, 0.0114, 0.8956));
+    // As opaque as it takes for ordinary white behind it to come out as it does on an ordinary screen.
+    float white = 203.0 / 10000, left = toPQ(float3(white * pow(1 - over.a, 2.2))).x / toPQ(float3(white)).x;
+    return written(toPQ(wide * pow(rgb, 2.2) * white), 1 - saturate(left), to);
 }

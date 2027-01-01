@@ -44,23 +44,17 @@ final class HighlightsTests: XCTestCase {
         XCTAssertEqual(brightest(3000, of: 3000), 1624, accuracy: 0.01)
     }
 
-    /// A display in HDR for which the system names no room takes 1 as 100 nits. What was made for 2,200 nits has to come out as 2,200 there.
-    func testOrdinaryWhiteOnADisplay() {
-        let white = Highlights.white(headroom: 1, isOwn: false, isForced: true)
+    /// A display in HDR for which the system names no room. There 1 is 203 nits as well, so everything is handed on as it was made.
+    func testADisplayWithForcedHDR() {
         func sent(_ nits: Double, wished: Double = 0, made: Double = 1000) -> Double {
-            let value = nits / 203
-            guard let to = Highlights.bounds(made: made, wished: wished, own: 1000, room: 1, trusts: false) else { return value * white * 100 }
-            return Highlights.fit(value, peak: to.peak, room: to.room) * white * 100
+            guard let to = Highlights.bounds(made: made, wished: wished, own: 1000, room: 1, trusts: false) else { return nits }
+            return Highlights.fit(nits / 203, peak: to.peak, room: to.room) * 203
         }
         for nits in [0.01, 1, 100, 203, 1000, 2200, 4000, 10000] { XCTAssertEqual(sent(nits), nits, accuracy: nits * 1e-9) }
-        // The figure that was chosen is the display's own nits, also when a game goes beyond it.
+        // The figure that was chosen is the display's own nits, also when a game goes beyond it. Ordinary white never moves.
         for wished in [1000.0, 1600, 2000, 2200] {
             XCTAssertEqual(sent(10000, wished: wished, made: wished), wished, accuracy: 0.01)
             XCTAssertEqual(sent(203, wished: wished, made: wished), 203, accuracy: 0.01)
-        }
-        // Nowhere else: the device's own screen, a display with a headroom, and one that gets no HDR by force.
-        for (headroom, isOwn, isForced) in [(16.0, true, true), (1, true, true), (4, false, true), (1, false, false), (16, true, false)] {
-            XCTAssertEqual(Highlights.white(headroom: headroom, isOwn: isOwn, isForced: isForced), 1)
         }
     }
 

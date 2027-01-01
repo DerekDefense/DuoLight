@@ -20,6 +20,8 @@ public enum Knob: String, CaseIterable, Codable, CodingKeyRepresentable, Sendabl
     case everyChannel
     /// The bitrate that is offered when Wi-Fi gets slow during a game. 0 is half of the bitrate.
     case slowMegabits
+    /// By which of the system's ways the picture gets to a connected display: as a video, or as an app's drawing.
+    case output
 
     /// What a setting goes by. Each has one home, so nothing has to be set twice.
     public enum Home: Sendable { case way, screen, everywhere }
@@ -88,6 +90,8 @@ public struct Setup: Equatable, Codable, Sendable {
     public internal(set) var ordinaryMegabits: Double?
     /// Whether these are the settings for a cable, where some mean nothing.
     public private(set) var byCable: Bool?
+    /// Whether these are the settings for a connected display, which has some of its own.
+    public private(set) var onDisplay: Bool?
 
     public init(_ values: [Knob: Setting] = [:]) { self.values = values }
 
@@ -102,9 +106,10 @@ public struct Setup: Equatable, Codable, Sendable {
             .rumble: .number(100), .triggerStrength: .number(100), .deadZone: .number(5), .motion: .flag(true),
             .touchpad: .flag(true), .light: .flag(true), .swapButtons: .flag(false), .holdForSteam: .flag(true),
             .waveMegabits: .number(500), .ownScreen: .choice("own"), .peak: .number(0), .accurate: .flag(true), .everyChannel: .flag(false),
-            .slowMegabits: .number(0), .forceHDR: .flag(false),
+            .slowMegabits: .number(0), .forceHDR: .flag(false), .output: .choice("video"),
         ])
         if way == .cable { setup.byCable = true }
+        if screen == .display { setup.onDisplay = true }
         if screen == .display || screen == .iPad { setup[.megabits] = .number(way == .cable ? 300 : 200) }
         return setup
     }

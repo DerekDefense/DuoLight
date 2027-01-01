@@ -42,16 +42,18 @@ public struct KnobInfo: Identifiable, Sendable {
         case .accurate: "Accurate"
         case .everyChannel: "Force surround"
         case .slowMegabits: "Slow Wi-Fi"
+        case .output: "Display"
         default: name
         }
     }
     /// Whether it means anything as things are set. One's own height only counts when that is chosen, a slow Wi-Fi only on Wi-Fi,
-    /// and forcing HDR only with HDR.
+    /// forcing HDR only with HDR, and the way to a display only on one.
     public func isShown(in setup: Setup) -> Bool {
         switch knob {
         case .ownHeight: setup.choice(.resolution) == "own"
         case .slowMegabits: setup.byCable != true
         case .forceHDR: setup.flag(.hdr)
+        case .output: setup.onDisplay == true
         default: true
         }
     }
@@ -144,6 +146,8 @@ public enum Dials {
                      range: .choices([("whole", "Fit the screen"), ("wide", "16:9, whole picture"), ("fill", "16:9, fill")]), effect: .fromPC),
             KnobInfo(knob: .ownScreen, name: "The PC's screen", look: "The game gets a screen of exactly this device's size, speed and HDR. The TV goes dark while you play and comes back when you leave. Needs DuoShine on SteamOS.",
                      range: .choices([("own", "Made for this device"), ("tv", "Same as the TV")]), effect: .fromPC),
+            KnobInfo(knob: .output, name: "Way to the display", look: "iPadOS enlarges what an app draws for a display and shrinks it again, which makes fine lines wavy. Video hands the picture over as a film, which has a way of its own. If something looks wrong, try the others.",
+                     range: .choices([("video", "Video"), ("half", "Video, 4:2:0"), ("plain", "Standard")]), effect: .atOnce),
             KnobInfo(knob: .upscale, name: "Enlarging", look: "Only matters when the picture has fewer pixels than the screen. Crisp keeps edges tighter; it can make noise tighter too.",
                      range: .choices([("smooth", "Smooth"), ("crisp", "Crisp")]), effect: .atOnce),
             KnobInfo(knob: .sharpen, name: "Edge lift", look: "Lifts soft edges. Pale outlines around things mean too much.",

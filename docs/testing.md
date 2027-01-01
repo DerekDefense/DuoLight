@@ -56,7 +56,8 @@ Automated tests run on simulators and test PCs. The open points below need real 
 | **Leave**, then the same with the connection lost | the TV has the game at once, and after a minute |
 | **The PC's screen** to *Same as the TV* and back during a game | the game goes on |
 | A game's own HDR calibration, with **HDR brightness** on *Automatic* | the pattern disappears near the figure that DuoLight shows |
-| DuoShine's test picture *Brightest* on a display with **Force HDR**, with **HDR brightness** on *Automatic* | it ends at the same figure as by HDMI from the PC |
+| DuoShine's test picture *Fine lines* on a 4K display, with each **Way to the display** | *Video*: even lines, as by HDMI from the PC. The report says that its pictures weren't put together with anything else |
+| DuoShine's test picture *Brightest* on a display with **Force HDR**, with **HDR brightness** on *Automatic*, and the same picture mode for both of the display's inputs | it ends at the same figure as by HDMI from the PC |
 | The same with **HDR brightness** on a lower figure | it ends at that one |
 | Restart the PC afterwards | the TV shows Gaming Mode as before |
 
