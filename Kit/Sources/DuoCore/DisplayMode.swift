@@ -17,12 +17,6 @@ public enum DisplayMode {
         Size(Int((points.width * scale).rounded()), Int((points.height * scale).rounded())) == mode
     }
 
-    /// Another mode to go through on the way to this one, so that the system takes the choice for one. The nearest smaller one of its shape.
-    public static func detour(_ modes: [Size], to mode: Size) -> Size? {
-        let shape = Double(mode.width) / Double(mode.height)
-        return modes.filter { $0.height < mode.height && abs(Double($0.width) / Double($0.height) / shape - 1) < 0.01 }.max { $0.height < $1.height }
-    }
-
     /// How much larger what lies over the game is made on a display than on an iPad, as a TV is seen from further away. By the short side,
     /// in points: what is on a screen of 1080 is 1.4 times as large, and so it has the same room on every screen of one shape.
     public static func enlargement(width: Double, height: Double) -> Double { max(0.5, min(width, height) * 1.4 / 1080) }

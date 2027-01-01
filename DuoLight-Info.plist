@@ -5,6 +5,7 @@
 	<key>DuoLightNumber</key><string>$(MARKETING_VERSION)$(PRERELEASE)</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
 	<key>UIWhitePointAdaptivityStyle</key><string>UIWhitePointAdaptivityStyleGame</string>
+	<key>NSCameraUsageDescription</key><string>DuoLight never uses the camera’s picture. The system sets a connected display up for a game only for apps that name a camera.</string>
 	<key>NSLocalNetworkUsageDescription</key><string>To find your PC and play its games. DuoLight talks to nothing else.</string>
 	<key>NSBonjourServices</key><array><string>_nvstream._tcp</string><string>_duolight-wake._udp</string></array>
 	<key>GCSupportsControllerUserInteraction</key><true/>

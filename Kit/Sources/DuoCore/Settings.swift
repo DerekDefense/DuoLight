@@ -106,7 +106,7 @@ public struct Setup: Equatable, Codable, Sendable {
             .rumble: .number(100), .triggerStrength: .number(100), .deadZone: .number(5), .motion: .flag(true),
             .touchpad: .flag(true), .light: .flag(true), .swapButtons: .flag(false), .holdForSteam: .flag(true),
             .waveMegabits: .number(500), .ownScreen: .choice("own"), .peak: .number(0), .accurate: .flag(true), .everyChannel: .flag(false),
-            .slowMegabits: .number(0), .forceHDR: .flag(false), .output: .choice("video"),
+            .slowMegabits: .number(0), .forceHDR: .flag(false), .output: .choice("own"),
         ])
         if way == .cable { setup.byCable = true }
         if screen == .display { setup.onDisplay = true }

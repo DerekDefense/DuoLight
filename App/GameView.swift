@@ -159,6 +159,9 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
     }
     /// The one in use: on the thread that draws, and where it is started and stopped.
     private var route = Route.even, started: Route?
+    /// Whether the system was asked to set the display up for the game alone: as above, in both places. See `Takeover`.
+    private var isOwn = false, startedOwn = false
+    @MainActor private lazy var takeover = Takeover()
     /// Only on a connected display, and until it turns out not to work there.
     private let video = OSAllocatedUnfairLock<VideoWay?>(initialState: nil)
     /// Where a canvas comes from.
@@ -189,9 +192,11 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
 
     private func wanted(_ state: Drawing.State) -> Route {
         guard role == .game else { return .even }
-        if state.output != "plain", video.withLock({ $0 != nil }) { return .video(full: state.output != "half") }
+        if state.output == "video" || state.output == "half", video.withLock({ $0 != nil }) { return .video(full: state.output != "half") }
         return state.quick ? .quick : .even
     }
+
+    private func wantsOwn(_ state: Drawing.State) -> Bool { role == .game && state.output == "own" }
 
     /// Makes the way for videos ready, and gives its layer, which belongs over the other.
     @MainActor func openVideo() -> CALayer {
@@ -209,15 +214,16 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
 
     @MainActor func start(hertz: Int, on screen: UIScreen) {
         stop()
-        let route = wanted(drawing.now), before = started
-        started = route
+        let route = wanted(drawing.now), own = wantsOwn(drawing.now), before = started, beforeOwn = startedOwn
+        started = route; startedOwn = own
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         layer.isHidden = route.isVideo; videoLayer?.isHidden = !route.isVideo
         CATransaction.commit()
         if before?.isVideo == true, !route.isVideo { video.withLock { $0 }?.end() }
-        if before != route, videoLayer != nil { Log.shared.add("Way to the display: \(route == .video(full: true) ? "video, 4:4:4" : route.isVideo ? "video, 4:2:0" : "standard")") }
+        if before != route || beforeOwn != own, videoLayer != nil { Log.shared.add("Way to the display: \(own ? "its own" : route == .video(full: true) ? "video, 4:4:4" : route.isVideo ? "video, 4:2:0" : "standard")") }
         self.hertz = Double(hertz); self.screen = screen
+        if own, screen != UIScreen.main { takeover.begin(layer, on: screen) } else { takeover.end() }
         // The room changes with the screen's brightness, and nothing tells when.
         asking = Task { [weak self, weak screen] in
             while !Task.isCancelled, let self, let screen {
@@ -236,7 +242,7 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
             quick.preferredFrameRateRange = range
             quickLink = quick
             lead.withLock { $0 = Lead() }
-            begin(route) { quick.add(to: Self.loop, forMode: .default) }
+            begin(route, own: own) { quick.add(to: Self.loop, forMode: .default) }
             return
         }
         let link = CAMetalDisplayLink(metalLayer: layer)
@@ -245,18 +251,18 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         link.preferredFrameLatency = 1
         link.preferredFrameRateRange = range
         self.link = link
-        begin(.even) { link.add(to: Self.loop, forMode: .default) }
+        begin(.even, own: own) { link.add(to: Self.loop, forMode: .default) }
     }
 
     /// The one before was ended on the same thread, so by now it has let go of the layer.
-    private func begin(_ route: Route, _ add: @escaping () -> Void) {
+    private func begin(_ route: Route, own: Bool, _ add: @escaping () -> Void) {
         Self.loop.perform {
             // Made now, so that the figures don't cost a frame when they first appear.
             _ = Self.ordinary; _ = Self.bright
             if route == .video(full: true) { _ = Self.bothPlanes } else if route.isVideo { _ = Self.lightPlane; _ = Self.colourPlane }
             // Another layer hasn't had the present picture yet.
             if self.route != route { self.lastPicture = nil }
-            self.route = route
+            self.route = route; self.isOwn = own
             self.latch.withLock { $0 = Latch() }
             add()
         }
@@ -274,11 +280,15 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         CFRunLoopWakeUp(Self.loop.getCFRunLoop())
     }
 
+    /// The display goes back to how the system had it.
+    @MainActor func giveBack() { takeover.end() }
+
     /// *Timing* or *Way to the display* was changed.
     private func change() {
         DispatchQueue.main.async {
             MainActor.assumeIsolated {
-                guard self.link != nil || self.quickLink != nil, let screen = self.screen, self.started != self.wanted(self.drawing.now) else { return }
+                guard self.link != nil || self.quickLink != nil, let screen = self.screen,
+                      self.started != self.wanted(self.drawing.now) || self.startedOwn != self.wantsOwn(self.drawing.now) else { return }
                 self.start(hertz: Int(self.hertz), on: screen)
             }
         }
@@ -326,7 +336,7 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
                        on next: (_ hdr: Bool) -> Canvas?) {
         let state = drawing.now, ahead = max(0, presentation - asked) * 1_000_000
         if role == .game {
-            if wanted(state) != route { change() }
+            if wanted(state) != route || wantsOwn(state) != isOwn { change() }
             if !route.isVideo, let news = latch.withLock({ $0.asked(ahead: ahead, refresh: 1_000_000 / hertz) }) {
                 Log.shared.add(String(format: route == .quick ? "Quick: the screen shows a picture %.1f refreshes after it was asked for, drawn within %.1f ms. Room above white: %.1f"
                     : "The system asks for a picture %.1f refreshes before it shows it, and wants it drawn within %.1f ms. Room above white: %.1f", news, (deadline - asked) * 1000, highlights.room ?? 0))
@@ -697,7 +707,7 @@ final class GameSurface: UIView {
             layer.addSublayer(way)
             videoLayer = way
         }
-        if let screen = window?.windowScene?.screen { painter.start(hertz: screen.maximumFramesPerSecond, on: screen) } else { painter.stop() }
+        if let screen = window?.windowScene?.screen { painter.start(hertz: screen.maximumFramesPerSecond, on: screen) } else { painter.stop(); painter.giveBack() }
         setNeedsLayout()
     }
 

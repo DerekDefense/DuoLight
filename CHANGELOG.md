@@ -3,8 +3,9 @@
 ## 1.3.0-beta.24 (1 January 2027)
 
 - Fixed: **with *Way to the display* on *Video*, a game was darker than with *Standard*.** A display shows a video as bright as it says it is, where DuoLight wrote ordinary white as 100 nits instead of 203.
-- **On a display, DuoLight chooses the mode itself before a game begins,** also if it is the one that is there already. An iPad otherwise puts the picture together larger than the display and then shrinks it, which makes fine lines wavy. If that doesn't help, it goes through another mode and back once, for which the display turns black for a moment.
-- **Reports** say whether the display then got a picture with its own pixels.
+- ***Way to the display* has *Take over*, the new standard.** An iPad puts the picture for a display together larger than the display and then shrinks it, which makes fine lines wavy. *Video* didn't change that. *Take over* asks the system to set the display up for the game alone, much as it does for a film. The display may turn black for a moment. iPadOS offers this only to apps that name a camera. DuoLight never opens it.
+- DuoLight chooses the display's mode itself before a game begins, also if it is the one that is there already.
+- **Reports** say whether the display was taken over, and whether it then gets a picture with its own pixels.
 
 ## 1.3.0-beta.23 (1 January 2027)
 
