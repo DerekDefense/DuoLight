@@ -14,6 +14,8 @@ final class VideoDecoder: PictureSink, @unchecked Sendable {
     private var pyro: PyroDecoder?
     private let lock = NSLock()
     private var failed = false
+    /// Whether the last picture went to `StraightWay`. Whoever comes next hasn't seen the ones before, and needs a key frame.
+    private var wentStraight = false, needsKey = false
     private var facts = PictureFacts()
     /// For the test of the decoder: told when a frame has its picture, and nothing is drawn. Set before `start`.
     var timing: (@Sendable (EncodedFrame) -> Void)?
@@ -25,7 +27,7 @@ final class VideoDecoder: PictureSink, @unchecked Sendable {
     func start(codec: Codec, tenBit: Bool, fullColour: Bool, size: Size, fps: Int) -> Bool {
         stop()
         self.codec = codec; self.tenBit = tenBit; self.fullColour = fullColour
-        sets = []; header = []; format = nil
+        sets = []; header = []; format = nil; needsKey = false
         guard codec == .pyrowave else { return true }
         pyro = PyroDecoder(size: size, fullColour: fullColour, tenBit: tenBit)
         return pyro != nil
@@ -53,7 +55,16 @@ final class VideoDecoder: PictureSink, @unchecked Sendable {
                 queue.add(Picture(.separate(planes), facts: facts, fullRange: false, stamp: frame.stamp, arrived: frame.lastPacket, ready: GameStream.now), from: figures())
             }
         }
+        let straight = timing == nil && StraightWay.shared.isOpen
+        if straight != wentStraight { wentStraight = straight; needsKey = true }
+        if needsKey, !frame.isKey { return false }
         if frame.isKey, !prepare(frame) { return false }
+        needsKey = false
+        if straight {
+            guard let format, let sample = Self.sample(frame, format), StraightWay.shared.take(sample) else { needsKey = true; return false }
+            figures()?.decoded(arrived: frame.lastPacket, ready: GameStream.now)
+            return true
+        }
         guard let session, let format, let sample = Self.sample(frame, format) else { return false }
         let pace: VTDecodeFrameFlags = hurried ? [._EnableAsynchronousDecompression] : [._EnableAsynchronousDecompression, ._1xRealTimePlayback]
         let status = VTDecompressionSessionDecodeFrame(session, sampleBuffer: sample, flags: pace, infoFlagsOut: nil) { [weak self] status, _, image, _, _ in

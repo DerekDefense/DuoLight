@@ -850,6 +850,13 @@ final class Player {
         let name = kind == .cable ? "cable" : kind == .wireless ? "Wi-Fi" : "another way"
         say("Now by \(name): \(plan.codec.name), \(plan.megabits) Mbps")
     }
+    /// Nothing but Metal unpacks PyroWave, so it can't go past it.
+    var needsOtherCodec: Bool { phase == .playing && !sample && setup.choice(.output) == "direct" && plan?.codec == .pyrowave }
+    func sayOtherCodec() {
+        Log.shared.add("Straight through isn't possible with PyroWave, so the picture goes the standard way")
+        say("Straight through doesn’t work with PyroWave. Choose HEVC for it.", for: 7)
+    }
+
     private func say(_ words: String, for seconds: Double = 5) {
         wayNote = words
         Task { try? await Task.sleep(for: .seconds(seconds)); if wayNote == words { wayNote = nil } }

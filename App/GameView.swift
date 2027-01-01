@@ -62,7 +62,7 @@ final class Drawing: @unchecked Sendable {
         var forceHDR = false
         /// *Timing: Quick*.
         var quick = false
-        /// *Way to the display*: `video`, `half` or `plain`.
+        /// *Way to the display*. `direct` is `StraightWay`'s, which has nothing drawn here.
         var output = "plain"
         /// The figures, if they are to be seen.
         var plate: Plate?

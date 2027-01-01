@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0-beta.25 (1 January 2027)
+
+- ***Way to the display* has *Straight through*.** What the PC sends goes into the system's video layer still packed, in a window with nothing else in it, and nothing passes through Metal. It is there to find out whether a display then gets the picture with its own pixels. It changes at once. *HDR brightness*, the other looks and the figures don't count with it, and it needs HEVC, AV1 or H.264.
+
 ## 1.3.0-beta.24 (1 January 2027)
 
 - Fixed: **with *Way to the display* on *Video*, a game was darker than with *Standard*.** A display shows a video as bright as it says it is, where DuoLight wrote ordinary white as 100 nits instead of 203.

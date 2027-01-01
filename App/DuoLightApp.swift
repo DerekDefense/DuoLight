@@ -131,6 +131,13 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         Model.shared.player.displayWish = { [weak screen] height in if let screen { Self.take(height, on: screen) } }
     }
 
+    /// Gives the display to the video layer alone, or back to the window with everything else.
+    static func straight(_ yes: Bool) {
+        guard let window = current?.window, let scene = window.windowScene else { StraightWay.shared.close(); return }
+        if yes { StraightWay.shared.open(on: scene) } else { StraightWay.shared.close() }
+        window.isHidden = yes
+    }
+
     /// Chooses the mode, also if it is the one that there is. UIKit takes a choice only before there is a window.
     private static func settle(_ height: Int?, on screen: UIScreen) async {
         let size = { (mode: UIScreenMode) in Size(Int(mode.size.width), Int(mode.size.height)) }
@@ -172,6 +179,7 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
     func sceneDidDisconnect(_ scene: UIScene) {
         window = nil
         guard Self.current === self else { return }
+        StraightWay.shared.close()
         Self.current = nil
         Model.shared.bigDisplay = false
         Model.shared.player.displayWish = { _ in }
@@ -206,6 +214,11 @@ struct RootView: View {
     @Environment(Model.self) private var model
     @Environment(Player.self) private var player
 
+    /// Only while there is nothing to say over the game, as nothing else is on the display then. Asked here, as the display's own window is hidden.
+    private var goesStraight: Bool {
+        model.bigDisplay && player.phase == .playing && !player.sample && !model.deck.isLeaving && player.setup.choice(.output) == "direct" && player.plan.map { $0.codec != .pyrowave } == true
+    }
+
     private var onItsSide: Bool {
         if UIDevice.current.userInterfaceIdiom == .pad { return Staging.isOn }
         // With the game on a big display, the page for fingers can be held either way.
@@ -221,6 +234,8 @@ struct RootView: View {
         .background(player.phase == .idle ? Color(uiColor: .systemBackground) : .black)
         .onChange(of: onItsSide, initial: true) { Front.turn(onItsSide) }
         .onChange(of: player.phase == .idle, initial: true) { Front.wantDisplay(player.phase != .idle) }
+        .onChange(of: goesStraight, initial: true) { BigDisplay.straight(goesStraight) }
+        .onChange(of: model.bigDisplay && player.needsOtherCodec) { _, needs in if needs { player.sayOtherCodec() } }
         .onHingeChange { _, new in model.fold(to: new.hinge.map { $0.status == .closed ? .closed : $0.status == .partiallyOpen ? .half : .open }) }
     }
 }
