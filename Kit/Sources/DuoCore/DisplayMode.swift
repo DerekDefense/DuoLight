@@ -14,7 +14,22 @@ public enum DisplayMode {
     /// Whether the system draws a display with just the pixels that it has: its points, times its scale, are the mode. Otherwise everything is
     /// put together larger and then shrunk, and no line of one pixel stays one.
     public static func isExact(_ mode: Size, points: (width: Double, height: Double), scale: Double) -> Bool {
-        Size(Int((points.width * scale).rounded()), Int((points.height * scale).rounded())) == mode
+        drawn(points: points, scale: scale) == mode
+    }
+    /// How large the system draws a display before it is made to fit.
+    public static func drawn(points: (width: Double, height: Double), scale: Double) -> Size {
+        Size(Int((points.width * scale).rounded()), Int((points.height * scale).rounded()))
+    }
+
+    /// The modes to go through to find an exact one, in order. First the one that there is, as it is. Then each other one of the same shape, and
+    /// back again after each, because the way there may count. Then the other shapes, and back. Nothing that is narrower than 1,920 pixels.
+    public static func trials(_ modes: [Size], current: Size?) -> [Size] {
+        guard let home = current ?? automatic(modes, current: nil) else { return [] }
+        var others: [Size] = []
+        for mode in modes where mode != home && mode.width >= 1920 && !others.contains(mode) { others.append(mode) }
+        let hasShape = { (mode: Size) in mode.width * home.height == mode.height * home.width }
+        let rest = others.filter { !hasShape($0) }
+        return [home] + others.filter(hasShape).flatMap { [$0, home] } + (rest.isEmpty ? [] : rest + [home])
     }
 
     /// How much larger what lies over the game is made on a display than on an iPad, as a TV is seen from further away. By the short side,

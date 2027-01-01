@@ -17,8 +17,10 @@ struct AboutView: View {
     @State private var depth = 0.0
     @State private var deepest = 0.0
     @Environment(\.shade) private var shade
+    private let modes = ModeTest.shared
+    private var hasModes: Bool { model.hasDisplay || modes.isRunning || !modes.found.isEmpty }
 
-    private enum Spot: CaseIterable { case test, check, report, licences }
+    private enum Spot: CaseIterable { case test, check, modes, report, licences }
 
     var body: some View {
         NavigationStack {
@@ -50,6 +52,7 @@ struct AboutView: View {
                         }
                     }
                 } header: { Text("Can it keep up with 120 frames a second?") } footer: { Text("Takes about half a minute. Each frame has 8.3 ms. HEVC may take longer and still keep up, because the chip works on several at once; PyroWave may not.") }
+                if hasModes { modesSection }
                 Section {
                     Button { showReport = true } label: { Label("Read the report", systemImage: "doc.text") }.listRowBackground(mark(.report))
                 } footer: { Text("What happened since the app opened, and the results above. No names, addresses or keys. Nothing leaves this device unless you share it.") }
@@ -72,7 +75,21 @@ struct AboutView: View {
             .navigationDestination(isPresented: $showLicences) { LicencesView() }
             .navigationDestination(isPresented: $showTest) { TestView(pc: pc, page: .about) }
         }
+        .onDisappear { modes.stop() }
         .onAppear { model.pads.pages[.about] = press; if Staging.name == "checks" { check() }; if Staging.name == "licences" { showLicences = true }; if Staging.isOn { print("CHECK version \(Diagnosis.number)") } }
+    }
+
+    private var modesSection: some View {
+        Section {
+            Button { modes.isRunning ? modes.stop() : modes.start() } label: {
+                HStack { Label(modes.isRunning ? "Stop" : "Test display modes", systemImage: "tv"); Spacer(); if modes.isRunning { ProgressView() } }
+            }.listRowBackground(mark(.modes))
+            if modes.isRunning { Text(modes.steps > 0 ? "Mode \(modes.step) of \(modes.steps)" : "Waiting for the display").foregroundStyle(.secondary) }
+            if let note = modes.note { Text(note).foregroundStyle(.orange) }
+            ForEach(modes.found) { one in
+                LabeledContent("\(one.id). \(one.asked.text)") { Text(one.words).foregroundStyle(one.wasTaken && one.isExact ? .green : .secondary) }
+            }
+        } header: { Text("Connected display") } footer: { Text("Goes through the display’s modes and writes down how large iPadOS draws in each. Lines of one pixel are even only where that is exact. It takes about two minutes, and the display turns black in between. The report has the details.") }
     }
 
     private func mark(_ one: Spot) -> Color? { spot == one ? shade.button.opacity(0.45) : nil }
@@ -87,14 +104,15 @@ struct AboutView: View {
             }
             return
         }
-        let all = Spot.allCases
+        let all = Spot.allCases.filter { $0 != .modes || hasModes }
         switch press {
-        case .down: spot = spot.map { all[min(all.firstIndex(of: $0)! + 1, all.count - 1)] } ?? all[0]
-        case .up: spot = spot.map { all[max(all.firstIndex(of: $0)! - 1, 0)] } ?? all[0]
+        case .down: spot = spot.map { all[min((all.firstIndex(of: $0) ?? 0) + 1, all.count - 1)] } ?? all[0]
+        case .up: spot = spot.map { all[max((all.firstIndex(of: $0) ?? 0) - 1, 0)] } ?? all[0]
         case .accept:
             switch spot {
             case .test: showTest = true
             case .check: if doing == nil { check() }
+            case .modes: modes.isRunning ? modes.stop() : modes.start()
             case .report: showReport = true
             case .licences: showLicences = true
             case nil: break

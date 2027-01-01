@@ -112,6 +112,7 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         Self.say(screen, "Big display")
         Log.shared.add("Big display: \(Self.hdrWords(screen))")
         screen.overscanCompensation = .none
+        if ModeTest.shared.isRunning { ModeTest.shared.came(scene); return }
         // The mode can only be chosen before there is a window.
         Task { [weak self, weak scene] in
             await Self.settle(Model.shared.player.displayHeight, on: screen)
@@ -177,6 +178,7 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         Log.shared.add("\(when): modes \(modes). Preferred \(screen.preferredMode.map { words($0.size) } ?? "none"), current \(screen.currentMode.map { words($0.size) } ?? "none"), bounds \(words(screen.bounds.size)) at \(screen.scale), native \(words(screen.nativeBounds.size)) at \(screen.nativeScale), \(screen.maximumFramesPerSecond) Hz, HDR headroom \(String(format: "%.1f", screen.potentialEDRHeadroom))")
     }
     func sceneDidDisconnect(_ scene: UIScene) {
+        ModeTest.shared.went(scene)
         window = nil
         guard Self.current === self else { return }
         StraightWay.shared.close()

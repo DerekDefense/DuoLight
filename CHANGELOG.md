@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0-beta.26 (1 January 2027)
+
+- ***Test display modes***, under **ⓘ** while a display is connected. iPadOS can draw for a display at another size than the display has and then shrink it, which makes fine lines wavy however the picture gets there. The test goes through the display's modes, shows lines of one pixel in each, and writes down how large iPadOS draws. It changes nothing for games.
+
 ## 1.3.0-beta.25 (1 January 2027)
 
 - ***Way to the display* has *Straight through*.** What the PC sends goes into the system's video layer still packed, in a window with nothing else in it, and nothing passes through Metal. It is there to find out whether a display then gets the picture with its own pixels. It changes at once. *HDR brightness*, the other looks and the figures don't count with it, and it needs HEVC, AV1 or H.264.

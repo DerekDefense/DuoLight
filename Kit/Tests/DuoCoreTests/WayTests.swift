@@ -113,6 +113,18 @@ final class ResolutionTests: XCTestCase {
         XCTAssertEqual(size("own", Size(3840, 2160), own: 2880, largest: DisplayMode.largest), Size(5120, 2880))
     }
 
+    func testTheModesOfADisplayAreTriedFromTheOneThatThereIsAndBackToIt() {
+        let home = Size(3840, 2160)
+        // What a 4K television offers on an iPad Pro.
+        let modes = [(640, 480), (1280, 720), (1680, 1050), (1920, 1080), (1920, 1200), (2048, 1536), (2560, 1440), (2560, 1600), (3840, 2160), (4096, 2160), (5120, 2160), (5120, 2880), (5120, 2880)].map { Size($0.0, $0.1) }
+        let trials = DisplayMode.trials(modes, current: home)
+        XCTAssertEqual(Array(trials.prefix(7)), [home, Size(1920, 1080), home, Size(2560, 1440), home, Size(5120, 2880), home])
+        XCTAssertEqual(Array(trials.dropFirst(7)), [Size(1920, 1200), Size(2048, 1536), Size(2560, 1600), Size(4096, 2160), Size(5120, 2160), home])
+        XCTAssertEqual(DisplayMode.trials([home], current: home), [home])
+        XCTAssertEqual(DisplayMode.trials([], current: nil), [])
+        XCTAssertEqual(DisplayMode.drawn(points: (3008, 1692), scale: 2), Size(6016, 3384))
+    }
+
     func testADisplayGets4KAndNotTheLargestModeThatItOffers() {
         let modes = [Size(1920, 1080), Size(3840, 2160), Size(5120, 2880), Size(6016, 3384)]
         XCTAssertEqual(DisplayMode.automatic(modes, current: Size(6016, 3384)), Size(3840, 2160))
