@@ -503,12 +503,12 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         // The system isn't told how bright the picture gets (`edrMetadata`). It would fit it to the screen in a pass of its own, and a game that
         // needs one never goes straight to the screen. The shader does that: see `Highlights`.
         switch result {
-        case .ordinary:
+        case .ordinary, .film:
             // The PC's desktop is drawn for an ordinary (sRGB) screen.
             layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         case .light:
             layer.colorspace = CGColorSpace(name: CGColorSpace.extendedLinearITUR_2020)
-        case .pq:
+        case .pq, .absolute:
             layer.colorspace = CGColorSpace(name: CGColorSpace.itur_2100_PQ)
         }
         layer.wantsExtendedDynamicRangeContent = hdr
