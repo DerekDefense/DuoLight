@@ -6,7 +6,7 @@ import SwiftUI
 struct SettingsView: View {
     /// The game that is in front on the home screen.
     let game: Game?
-    /// The PC that is in front, which the tests are run with.
+    /// The PC that is in front, which the best settings are looked for with.
     let pc: PC?
     @Environment(Model.self) private var model
     @Environment(Player.self) private var player
@@ -72,7 +72,7 @@ struct SettingsView: View {
 
     private var list: some View {
         List {
-            Section { Button { showTest = true } label: { Label("Test your setup", systemImage: "gauge.with.dots.needle.67percent") }.id(Spot.test).listRowBackground(mark(.test)) }
+            Section { Button { showTest = true } label: { Label("Find the best settings", systemImage: "wand.and.stars") }.id(Spot.test).listRowBackground(mark(.test)) }
             if let game { choice(of: game) }
             ForEach(SettingsPage.parts) { part in
                 if part.home == .screen { screenPicker }

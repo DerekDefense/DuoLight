@@ -37,7 +37,6 @@ final class BoardTests: XCTestCase {
             (.device, reading { $0.shownFPS = 108; $0.passedLately[.network] = 4; $0.passedLately[.decoder] = 20 }),
             (.device, reading { $0.shownFPS = 60; $0.passedLately[.screen] = 119 }),
             // *Timing: Soonest* leaves frames out by itself. Heat alone is nobody's trouble.
-            (.smooth, reading { $0.shownFPS = 100; $0.passedLately[.choice] = 40 }),
             (.smooth, reading { $0.heat = .critical }),
         ]
         for (verdict, r) in all { var judge = Judge(); XCTAssertEqual(said(&judge, r, from: 100, for: 5), verdict) }

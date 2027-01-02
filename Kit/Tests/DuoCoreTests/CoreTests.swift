@@ -227,7 +227,7 @@ final class CoreTests: XCTestCase {
 
     func testSettingsFromBeforeFindTheirPlace() throws {
         let old = """
-        {"screens":{"iPad":{"codec":"pyrowave","waveMegabits":800,"megabits":400,"protection":10,"speed":60,"rumble":40,"encryptPicture":false},"display":{"speed":120,"protection":50}},
+        {"screens":{"iPad":{"codec":"pyrowave","waveMegabits":800,"megabits":400,"protection":10,"speed":60,"rumble":40,"encryptPicture":false,"tenBit":false,"output":"corrected","correction":2,"pacing":"quick"},"display":{"speed":120,"protection":50}},
          "games":{"iPad/Hades":{"codec":"av1","megabits":150,"sharpness":75,"speed":60},"iPad/A/B":{"codec":"pyrowave"}}}
         """
         let setups = try JSONDecoder().decode(Setups.self, from: Data(old.utf8))
@@ -236,8 +236,8 @@ final class CoreTests: XCTestCase {
         XCTAssertEqual(setup(.iPad, .cable).choice(.codec), "pyrowave"); XCTAssertEqual(setup(.iPad, .cable).number(.megabits), 800); XCTAssertEqual(setup(.iPad, .cable).ordinaryMegabits, 400)
         XCTAssertEqual(setup(.iPad, .wireless).choice(.codec), "hevc"); XCTAssertEqual(setup(.iPad, .wireless).number(.megabits), 200)
         for way in Way.allCases {
-            XCTAssertEqual(setup(.iPad, way).number(.protection), 10); XCTAssertEqual(setup(.iPad, way).number(.speed), 60); XCTAssertEqual(setup(.display, way).number(.speed), 120)
-            XCTAssertEqual(setup(.display, way).number(.rumble), 40); XCTAssertFalse(setup(.display, way).flag(.encryptPicture))
+            XCTAssertEqual(setup(.iPad, way).number(.protection), 10); XCTAssertEqual(setup(.iPad, way).number(.speed), 60); XCTAssertTrue(setup(.iPad, way).flag(.tenBit)); XCTAssertEqual(setup(.display, way).number(.speed), 120)
+            XCTAssertEqual(setup(.display, way).number(.rumble), 40)
             XCTAssertEqual(setup(.iPad, way, "Hades").choice(.codec), "av1"); XCTAssertEqual(setup(.iPad, way, "Hades").number(.megabits), 150); XCTAssertEqual(setup(.iPad, way, "Hades").number(.speed), 60); XCTAssertNil(setup(.iPad, way, "Hades").pictureHeight)
         }
         XCTAssertEqual(setup(.iPad, .wireless, "A/B").choice(.codec), "hevc"); XCTAssertEqual(setup(.iPad, .cable, "A/B").choice(.codec), "pyrowave")
@@ -262,7 +262,7 @@ final class CoreTests: XCTestCase {
     }
 
     func testEveryKnobIsOnExactlyOneDialAndItsStandardIsOnTheDial() {
-        XCTAssertEqual(Dials.all.flatMap(\.knobs).map(\.knob.rawValue).sorted(), Knob.allCases.filter { $0 != .waveMegabits }.map(\.rawValue).sorted())
+        XCTAssertEqual(Dials.all.flatMap(\.knobs).map(\.knob.rawValue).sorted(), Knob.allCases.filter { $0 != .waveMegabits && $0 != .tenBit }.map(\.rawValue).sorted())
         for screen in Screen.allCases {
             let setup = Setup.standard(for: screen)
             for info in Dials.all.flatMap(\.knobs) { XCTAssertEqual(info.value(at: info.position(setup[info.knob])), setup[info.knob], info.name) }
@@ -304,8 +304,9 @@ final class CoreTests: XCTestCase {
 
     func testAnEvenBeatSurvivesUnevenWiFi() {
         // 120 fps with up to 6 ms of jitter, shown on a 120 Hz screen that asks for each frame one refresh ahead.
-        func gaps(_ style: Pacer.Style) -> (uneven: Double, skipped: Int, wait: Double) {
-            var pacer = Pacer(style: style, fps: 120), random = SystemRandomNumberGenerator()
+        /// `plain`: with the newest that there is at each refresh, to compare with.
+        func gaps(plain: Bool) -> (uneven: Double, wait: Double) {
+            var pacer = Pacer(fps: 120), random = SystemRandomNumberGenerator()
             var waiting: [(Double, Int, UInt64)] = [], shown: [Int] = [], wait = 0.0
             var arrivals = (0..<1200).map { i in (UInt64(1_000_000 + Double(i) * 1e6 / 120 + Double.random(in: 0...6000, using: &random)), i) }
             arrivals.sort { $0.0 < $1.0 }
@@ -315,16 +316,16 @@ final class CoreTests: XCTestCase {
                 while next < arrivals.count, arrivals[next].0 <= now {
                     waiting.append((pacer.ready(stamp: UInt32(arrivals[next].1 * 750), arrived: arrivals[next].0, at: arrivals[next].0).time, arrivals[next].1, arrivals[next].0)); next += 1
                 }
-                if let i = pacer.choose(waiting.map(\.0), at: now + 8333, notice: 8333, refresh: 1e6 / 120) { shown.append(waiting[i].1); wait += Double(now - waiting[i].2); waiting.removeFirst(i + 1) } else { shown.append(-1) }
+                if let i = plain ? waiting.indices.last : pacer.choose(waiting.map(\.0), at: now + 8333, notice: 8333, refresh: 1e6 / 120) { shown.append(waiting[i].1); wait += Double(now - waiting[i].2); waiting.removeFirst(i + 1) } else { shown.append(-1) }
             }
             let settled = shown.dropFirst(300)
             let steps = zip(settled.dropFirst(), settled).map { $0 < 0 || $1 < 0 ? 0 : $0 - $1 }
-            return (Double(steps.filter { $0 != 1 }.count) / Double(steps.count), 0, wait / 1200 / 1000)
+            return (Double(steps.filter { $0 != 1 }.count) / Double(steps.count), wait / 1200 / 1000)
         }
-        let even = gaps(.even), soonest = gaps(.soonest)
-        print("even: \(even), soonest: \(soonest)")
+        let even = gaps(plain: false), plain = gaps(plain: true)
+        print("even: \(even), plain: \(plain)")
         XCTAssertLessThan(even.uneven, 0.08)
-        XCTAssertGreaterThan(soonest.uneven, even.uneven)
+        XCTAssertGreaterThan(plain.uneven, even.uneven)
         XCTAssertLessThan(even.wait, 10)
     }
 

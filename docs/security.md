@@ -37,7 +37,7 @@ On a real device, *Settings, Privacy & Security, App Privacy Report* shows the n
 - Pairing uses Moonlight's protocol with a PIN. A PC is then recognised by its key, and DuoLight sends commands only to a PC that has proven it.
 - The device's own key is kept in the Keychain. It is never sent anywhere and can't be moved to another device.
 - Paired PCs and settings are stored in the app's folder and are deleted with the app.
-- Video encryption is on by default. Controller input is always encrypted.
+- Controller input is always encrypted. DuoLight also asks for picture and sound to be encrypted, which DuoShine and current versions of Sunshine do.
 - The report under **ⓘ** contains no names, addresses or keys, and is shared only by you.
 
 ## Included software

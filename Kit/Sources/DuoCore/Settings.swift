@@ -3,15 +3,17 @@ import Foundation
 /// Everything that can be tuned. The names are what gets saved, so they never change.
 public enum Knob: String, CaseIterable, Codable, CodingKeyRepresentable, Sendable {
     case resolution, ownHeight, fit, upscale, sharpen
-    case speed, pacing
-    case hdr, fullColour, tenBit, glow, vividness, shadows
+    case speed
+    case hdr, fullColour, glow, vividness, shadows
     /// HDR although the screen says that it can't.
     case forceHDR
-    case megabits, codec, protection, encryptPicture
+    case megabits, codec, protection
     case speakers, volume, soundDelay, soundOnPC
     case rumble, triggerStrength, deadZone, motion, touchpad, light, swapButtons, holdForSteam
     /// What Detail is turned to while the codec is PyroWave, which needs several times as much. The interface only ever sees `megabits`.
     case waveMegabits
+    /// Ten bits for each colour. Always wanted, and only left out for a PC or a picture that can't have them. The interface never sees it.
+    case tenBit
     /// Which screen the game gets on the PC, and how bright the picture may get, in nits. 0 is worked out from this screen.
     case ownScreen, peak
     /// Whether this device's screen is set to the brightness that HDR is made for, while there is HDR.
@@ -20,18 +22,13 @@ public enum Knob: String, CaseIterable, Codable, CodingKeyRepresentable, Sendabl
     case everyChannel
     /// The bitrate that is offered when Wi-Fi gets slow during a game. 0 is half of the bitrate.
     case slowMegabits
-    /// By which of the system's ways the picture gets to a connected display: as a video, or as an app's drawing.
-    case output
-    /// How strongly the system's shrinking is made up for, 1 to 5, where the way is the corrected one.
-    case correction
 
     /// What a setting goes by. Each has one home, so nothing has to be set twice.
     public enum Home: Sendable { case way, screen, everywhere }
     public var home: Home {
         switch self {
         case .megabits, .waveMegabits, .codec, .fullColour, .protection, .slowMegabits: .way
-        // Encryption is agreed on when a stream begins, so one that went by the way would end with the cable.
-        case .rumble, .triggerStrength, .deadZone, .motion, .touchpad, .light, .swapButtons, .holdForSteam, .encryptPicture: .everywhere
+        case .rumble, .triggerStrength, .deadZone, .motion, .touchpad, .light, .swapButtons, .holdForSteam: .everywhere
         default: .screen
         }
     }
@@ -92,26 +89,23 @@ public struct Setup: Equatable, Codable, Sendable {
     public internal(set) var ordinaryMegabits: Double?
     /// Whether these are the settings for a cable, where some mean nothing.
     public private(set) var byCable: Bool?
-    /// Whether these are the settings for a connected display, which has some of its own.
-    public private(set) var onDisplay: Bool?
 
     public init(_ values: [Knob: Setting] = [:]) { self.values = values }
 
     public static func standard(for screen: Screen, by way: Way = .wireless) -> Setup {
         var setup = Setup([
             .resolution: .choice("auto"), .ownHeight: .number(1200), .fit: .choice("whole"), .upscale: .choice("smooth"), .sharpen: .number(0),
-            .speed: .number(120), .pacing: .choice("even"),
+            .speed: .number(120),
             .hdr: .flag(true), .fullColour: .flag(true), .tenBit: .flag(true),
             .glow: .number(100), .vividness: .number(100), .shadows: .number(0),
-            .megabits: .number(150), .codec: .choice("hevc"), .protection: .number(20), .encryptPicture: .flag(true),
+            .megabits: .number(150), .codec: .choice("hevc"), .protection: .number(20),
             .speakers: .choice("7.1"), .volume: .number(100), .soundDelay: .number(30), .soundOnPC: .flag(false),
             .rumble: .number(100), .triggerStrength: .number(100), .deadZone: .number(5), .motion: .flag(true),
             .touchpad: .flag(true), .light: .flag(true), .swapButtons: .flag(false), .holdForSteam: .flag(true),
             .waveMegabits: .number(500), .ownScreen: .choice("own"), .peak: .number(0), .accurate: .flag(true), .everyChannel: .flag(false),
-            .slowMegabits: .number(0), .forceHDR: .flag(false), .output: .choice("own"), .correction: .number(3),
+            .slowMegabits: .number(0), .forceHDR: .flag(false),
         ])
         if way == .cable { setup.byCable = true }
-        if screen == .display { setup.onDisplay = true }
         if screen == .display || screen == .iPad { setup[.megabits] = .number(way == .cable ? 300 : 200) }
         return setup
     }
@@ -235,10 +229,10 @@ public struct Setups: Equatable, Codable, Sendable {
 
     public init(from decoder: Decoder) throws {
         let all = try decoder.container(keyedBy: CodingKeys.self)
-        // By name first: a setting that there no longer is, such as "sharpness" up to 1.3.0-beta.6, is left behind.
+        // By name first: a setting that there no longer is, such as "sharpness" up to 1.3.0-beta.6, is left behind. So is one that can't be seen any more.
         func read(_ key: CodingKeys) throws -> [String: [Knob: Setting]] {
             (try all.decodeIfPresent([String: [String: Setting]].self, forKey: key) ?? [:]).mapValues { values in
-                Dictionary(uniqueKeysWithValues: values.compactMap { name, value in Knob(rawValue: name).map { ($0, value) } })
+                Dictionary(uniqueKeysWithValues: values.compactMap { name, value in Knob(rawValue: name).flatMap { $0 == .tenBit ? nil : ($0, value) } })
             }
         }
         screens = try read(.screens)

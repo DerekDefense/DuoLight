@@ -65,19 +65,19 @@ extension Picture {
 /// Frames that are decoded and waiting, and the one on the screen now. Shared by every view of the game.
 final class PictureQueue: @unchecked Sendable {
     private let lock = NSLock()
-    private var waiting = Waiting<Picture>(style: .even, fps: 120, figures: nil)
+    private var waiting = Waiting<Picture>(fps: 120, figures: nil)
     private(set) var figures: Figures?
     private var onScreen: Picture?
     private var kept: Picture?
 
     /// The last picture stays up while a new stream starts, so changing something never means a black screen.
-    func begin(fps: Int, style: Pacer.Style, figures: Figures) {
+    func begin(fps: Int, figures: Figures) {
         figures.watch {
             let device = ProcessInfo.processInfo
             let heat: Figures.Heat = switch device.thermalState { case .nominal: .normal; case .fair: .warm; case .serious: .hot; default: .critical }
             return (heat, device.isLowPowerModeEnabled)
         }
-        lock.withLock { waiting = Waiting(style: style, fps: fps, figures: figures); self.figures = figures }
+        lock.withLock { waiting = Waiting(fps: fps, figures: figures); self.figures = figures }
     }
 
     /// From the stream with these figures. One that is on its way out may still bring some, which are counted there and not shown.
@@ -108,7 +108,6 @@ final class PictureQueue: @unchecked Sendable {
     func measure() { lock.withLock { wantsShades = true } }
     func takeMeasure() -> Bool { lock.withLock { defer { wantsShades = false }; return wantsShades } }
 
-    var style: Pacer.Style { get { lock.withLock { waiting.pacer.style } } set { lock.withLock { waiting.pacer.style = newValue } } }
     var latest: Picture? { lock.withLock { onScreen } }
 
     /// Holds on to the picture on the screen, to compare what follows with it.

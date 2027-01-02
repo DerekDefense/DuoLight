@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.3.0-beta.29 (2 January 2027)
+
+DuoLight is simpler again. Fewer settings, and one test in place of many.
+
+- ***Way to the display* and *Correction strength* are gone.** A game goes to a display in the plain way, which was *Standard*. iPadOS may shrink what it draws for a display, and an app can't turn that off. Of the other ways only *Corrected* looked better, and with it an iPad lost frames.
+- **The tests for displays are gone** from **ⓘ**: *Test display modes*, *Compare fine lines* and *Play fine lines as a film*. DuoLight no longer names a camera, which it only did for *Take over*.
+- ***Test your setup* is now *Find the best settings*,** at the top of *Settings*. One button tests the network and this device, and suggests a codec and a bitrate. The separate tests of the network and the decoder, *Check decoding speed* and the action for Shortcuts are gone.
+- **Always on, without a switch:** *Smooth shades (10-bit)*, and the encryption of picture and sound.
+- ***Timing* is gone.** Frames are always shown with a small, steady delay, as most had it.
+- Every other setting stays as you left it.
+
 ## 1.3.0-beta.28 (1 January 2027)
 
 - ***Way to the display* has *Corrected*.** iPadOS draws some displays larger than they are and then shrinks the picture, which makes fine lines wavy. *Corrected* draws the game so that it comes out right after that. It works with every codec, in full colour, and changes at once. Fine detail comes much closer to the display's own pixels. Single bright pixels, such as white lines of one pixel, can't come out exact.

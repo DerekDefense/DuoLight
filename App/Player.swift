@@ -89,8 +89,6 @@ final class Player {
     @ObservationIgnored private var wifiAdvice: Int?
     /// Told when the menu gets or loses its entry for a slow Wi-Fi.
     @ObservationIgnored var slowChanged: (Bool) -> Void = { _ in }
-    /// Once is enough to hear that Wi-Fi seems narrow, until the app starts anew.
-    private static var toldNarrow = false
     @ObservationIgnored private var turn = 0              // which stream the present one is; older ones' news is ignored
     @ObservationIgnored private var pending: Task<Void, Never>?
     /// Whether what waits in `pending` is a start.
@@ -123,7 +121,7 @@ final class Player {
     @ObservationIgnored private var before: [Knob: Setting] = [:]
     /// What the PC couldn't do after all, and why.
     private var declined: [Knob: String] = [:]
-    private static let codecKnobs: [Knob] = [.codec, .hdr, .forceHDR, .tenBit, .fullColour]
+    private static let codecKnobs: [Knob] = [.codec, .hdr, .forceHDR, .fullColour]
 
     init(pads: Controllers) {
         self.pads = pads
@@ -178,7 +176,6 @@ final class Player {
             return plan.ownScreen ? why(.ownScreen) ?? "The PC sends SDR. Turn on HDR in the game."
                 : "The PC sends SDR, as its TV does. A screen made for this device can have HDR: see The PC's screen, under Resolution."
         case .fullColour where plan.fullColour && !picture.fullColour: return "The PC sends 4:2:0 all the same."
-        case .tenBit where plan.tenBit && picture.bits < 10: return "The PC sends 8-bit all the same."
         case .resolution where picture.width < plan.size.width - 2 || picture.height < plan.size.height - 2:
             return "The PC sends \(picture.width) × \(picture.height). Its own screen may be smaller than this one."
         default: return nil
@@ -258,7 +255,7 @@ final class Player {
         pictures.clear()
         applyLocal()
         let figures = Figures()
-        pictures.begin(fps: 60, style: setup.choice(.pacing) == "soonest" ? .soonest : .even, figures: figures)
+        pictures.begin(fps: 60, figures: figures)
         guard let demo = SamplePlayer(pictures: pictures, figures: figures) else { phase = .failed("The sample picture is missing."); return }
         self.demo = demo
         demo.start()
@@ -373,7 +370,7 @@ final class Player {
         }
         holder.figures = stream.figures
         self.stream = stream
-        pictures.begin(fps: plan.fps, style: setup.choice(.pacing) == "soonest" ? .soonest : .even, figures: stream.figures)
+        pictures.begin(fps: plan.fps, figures: stream.figures)
         old?.cancel()
         noticeIfHeldUp(turn)
         engine.async { [weak self] in
@@ -421,7 +418,6 @@ final class Player {
             pads.playing = true
             pads.use(setup)
             pads.announce()
-            sayIfNarrow()
             if let stream { watch(stream.figures, stream) }
             askShine()
             changed(after: 0.1)     // the screen may have changed while it started
@@ -555,7 +551,6 @@ final class Player {
         sound.volume = Float(setup.number(.volume) / 100)
         sound.cushion = setup.number(.soundDelay)
         sound.isForced = setup.flag(.everyChannel)
-        pictures.style = setup.choice(.pacing) == "soonest" ? .soonest : .even
         pads.use(setup)
         displayWish(displayHeight)
     }
@@ -850,25 +845,12 @@ final class Player {
         let name = kind == .cable ? "cable" : kind == .wireless ? "Wi-Fi" : "another way"
         say("Now by \(name): \(plan.codec.name), \(plan.megabits) Mbps")
     }
-    /// Nothing but Metal unpacks PyroWave, so it can't go past it.
-    var needsOtherCodec: Bool { phase == .playing && !sample && setup.choice(.output) == "direct" && plan?.codec == .pyrowave }
-    func sayOtherCodec() {
-        Log.shared.add("Straight through isn't possible with PyroWave, so the picture goes the standard way")
-        say("Straight through doesn’t work with PyroWave. Choose HEVC for it.", for: 7)
-    }
-
     private func say(_ words: String, for seconds: Double = 5) {
         wayNote = words
         Task { try? await Task.sleep(for: .seconds(seconds)); if wayNote == words { wayNote = nil } }
     }
 
     // MARK: A slow Wi-Fi
-
-    private func sayIfNarrow() {
-        guard way == .wireless, !Self.toldNarrow, let speed: WifiSpeed = Saved.read("wifi"), speed.warns() else { return }
-        Self.toldNarrow = true
-        say("Wi-Fi seems to run at 80 MHz. PyroWave may need a lower bitrate.", for: 7)
-    }
 
     private func tellSlow() {
         let now = Double(GameStream.now) / 1_000_000

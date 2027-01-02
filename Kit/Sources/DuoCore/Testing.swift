@@ -1,52 +1,28 @@
 import Foundation
 
-// What the page for tests decides: what is missing for them, what the decoder is given, and what is set from what they find.
+// What *Find the best settings* decides: what is missing for it, what the decoder is given, and what is set from what it finds.
 
 public enum TestNeeds {
-    /// Why the tests that need the PC can't run, in one sentence, or nil. `info`: nil if the PC doesn't answer. `shine`: what DuoShine
+    /// Why it can't run, in one sentence, or nil. `info`: nil if the PC doesn't answer. `shine`: what DuoShine
     /// said about itself, nil if it didn't.
     public static func missing(pc: PC?, info: PCInfo?, shine: ShineStatus?) -> String? {
-        guard let pc else { return "The network and decoder tests need a PC with DuoShine. Add one first." }
-        guard let info else { return "\(pc.name) doesn't answer. The network and decoder tests need it." }
-        guard pc.paired, info.paired else { return "Pair with \(pc.name) first. The network and decoder tests need it." }
-        guard info.duoShine != nil else { return "The network and decoder tests need DuoShine on the PC." }
+        guard let pc else { return "This needs a PC with DuoShine. Add one first." }
+        guard let info else { return "\(pc.name) doesn't answer." }
+        guard pc.paired, info.paired else { return "Pair with \(pc.name) first." }
+        guard info.duoShine != nil else { return "This needs DuoShine on the PC." }
         guard let shine else { return "DuoShine on the PC didn't answer." }
         return shine.testsNetwork && shine.makesClips ? nil : PCClient.tooOld
     }
 }
 
-/// What the decoder's test is asked to try. It begins with what is set now.
-public struct DecoderWish: Equatable, Sendable {
-    public var codec: Codec
-    public var resolution: String, ownHeight: Int
-    public var fps: Int, megabits: Int
-    public var fullColour: Bool, hdr: Bool
-    /// A minute, for heat, and not five seconds.
-    public var long = false
-    public var seconds: Double { long ? 60 : 5 }
-
-    public init(_ setup: Setup) {
-        codec = Codec(rawValue: setup.choice(.codec)) ?? .hevc
-        resolution = setup.choice(.resolution)
-        ownHeight = Int(setup.number(.ownHeight))
-        fps = Int(setup.number(.speed))
-        megabits = Int(setup.number(.megabits))
-        fullColour = setup.flag(.fullColour)
-        hdr = setup.flag(.hdr)
-    }
-
-    /// What a stream would be with these. What this device or the PC can't do gives way, and the plan has a note about it.
-    public func plan(_ setup: Setup, ability: Ability, pc: PCInfo) -> Plan {
-        var setup = setup
+extension Setup {
+    /// The same with this codec and bitrate, for a clip to decode.
+    public func trying(_ codec: Codec, megabits: Int) -> Setup {
+        var setup = self
         setup.ordinaryMegabits = nil
         setup[.codec] = .choice(codec.rawValue)
-        setup[.resolution] = .choice(resolution)
-        setup[.ownHeight] = .number(Double(ownHeight))
-        setup[.speed] = .number(Double(fps))
         setup[.megabits] = .number(Double(megabits))
-        setup[.fullColour] = .flag(fullColour)
-        setup[.hdr] = .flag(hdr)
-        return Plan(setup, ability: ability, pc: pc)
+        return setup
     }
 }
 
@@ -114,11 +90,6 @@ public struct BestFind: Sendable {
         if !codecs.contains(.pyrowave) { return "This device or this PC can't do PyroWave, so \(advice.codec.name)." }
         return "The network sets the limit: PyroWave needs \(Advice.leastForPyroWave) Mbps."
     }
-}
-
-extension Advice {
-    /// What to set from the network test alone, for the codec that is set on that way.
-    public static func megabits(network: Int, for codec: Codec) -> Int { codec == .pyrowave ? network : min(network, mostUntested) }
 }
 
 extension Setups {

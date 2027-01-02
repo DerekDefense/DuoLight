@@ -246,7 +246,6 @@ final class DecoderTestTests: XCTestCase {
         XCTAssertEqual(result.usual, 4, accuracy: 0.01)
         XCTAssertEqual(result.could, 250, accuracy: 2)
         XCTAssertEqual(result.late, 0)
-        XCTAssertNil(result.slower)
     }
 
     func testOneThatWorksOnSeveralAtOnceMayTakeLongerThanAFrame() {
@@ -264,12 +263,6 @@ final class DecoderTestTests: XCTestCase {
         XCTAssertFalse(run { $0 % 20 == 0 ? nil : 4 }.holds)
         XCTAssertFalse(run { $0 % 20 == 0 ? 30 : 4 }.holds)
         XCTAssertFalse(run { _ in nil }.holds)
-    }
-
-    func testALongRunShowsHeat() {
-        let result = run(30) { 4 + Double($0) / 3600 }
-        XCTAssertEqual(result.slower ?? 0, 20, accuracy: 3)
-        XCTAssertTrue(result.words.contains("slower"))
     }
 
     private func climb(_ holds: Int, start: Int?) -> (held: Int, clips: [Int]) {
@@ -450,26 +443,6 @@ final class SlowWifiTests: XCTestCase {
     }
 }
 
-final class WifiSpeedTests: XCTestCase {
-    func testWhatShortcutsHandsOverIsReadHoweverItIsWritten() {
-        for (text, number) in [("1441 Mbps", 1441.0), ("1.441,0", 1441), ("1,441.0", 1441), ("2882", 2882), ("1 441", 1441), ("1\u{202f}441,5", 1441.5),
-                               ("866.7", 866.7), ("573,5 Mbit/s", 573.5), ("2.401", 2401), ("1.200.950", 1_200_950), ("-55 dBm", -55), ("\u{2212}61", -61)] {
-            XCTAssertEqual(WifiSpeed.number(text), number, text)
-        }
-        XCTAssertNil(WifiSpeed.number(""))
-        XCTAssertNil(WifiSpeed(rate: "", channel: "44", signal: "-50"))
-        let read = WifiSpeed(rate: "2882", channel: "44", signal: "-48")
-        XCTAssertEqual([read?.megabits, read?.channel, read?.signal], [2882, 44, -48])
-    }
-
-    func testTheRateSaysHowWideTheChannelIs() {
-        XCTAssertEqual(WifiSpeed(rate: "1442")?.words, "160 MHz")
-        XCTAssertEqual(WifiSpeed(rate: "1441", signal: "-60")?.words, "probably 80 MHz")
-        XCTAssertNil(WifiSpeed(rate: "1441", signal: "-61")?.words)
-        XCTAssertNil(WifiSpeed(rate: "1200")?.words)
-    }
-}
-
 final class TestPageTests: XCTestCase {
     private let all: [Codec] = [.pyrowave, .hevc, .av1, .h264]
 
@@ -530,31 +503,26 @@ final class TestPageTests: XCTestCase {
         XCTAssertEqual(air.choice(.codec), "hevc")
         setups.use(.hevc, megabits: 300, by: .cable)
         XCTAssertEqual(setups.setup(at: Place(.iPad, .cable), game: nil).number(.megabits), 300)
-        XCTAssertEqual(Advice.megabits(network: 900, for: .pyrowave), 900)
-        XCTAssertEqual(Advice.megabits(network: 900, for: .hevc), 300)
     }
 
-    func testTheDecoderBeginsWithWhatIsSetAndSaysWhatGaveWay() {
+    func testTheDecoderGetsWhatIsSetWithAnotherCodec() {
         var setups = Setups()
         setups.use(.pyrowave, megabits: 800, by: .cable)
+        setups.set(.resolution, to: .choice("1440"), at: Place(.iPad, .cable), game: nil)
         let setup = setups.setup(at: Place(.iPad, .cable), game: nil)
-        var wish = DecoderWish(setup)
-        XCTAssertEqual([wish.megabits, wish.fps], [800, 120])
-        XCTAssertEqual(wish.codec, .pyrowave)
         var ability = Ability()
         ability.pyrowave = true; ability.hdr = true; ability.pixels = Size(2752, 2064)
         var pc = PCInfo()
         pc.duoShine = 1; pc.codecs = -1
-        wish.resolution = "1440"; wish.fps = 60; wish.megabits = 1200
-        let plan = wish.plan(setup, ability: ability, pc: pc)
-        XCTAssertEqual([plan.size.height, plan.fps, plan.megabits], [1440, 60, 1200])
-        XCTAssertEqual(plan.codec, .pyrowave)
-        XCTAssertEqual(wish.seconds, 5)
-        wish.long = true
-        XCTAssertEqual(wish.seconds, 60)
+        let wave = Plan(setup.trying(.pyrowave, megabits: 1200), ability: ability, pc: pc), chip = Plan(setup.trying(.hevc, megabits: 300), ability: ability, pc: pc)
+        XCTAssertEqual([wave.size.height, wave.fps, wave.megabits], [1440, 120, 1200])
+        XCTAssertEqual(wave.codec, .pyrowave)
+        XCTAssertEqual([chip.size.height, chip.fps, chip.megabits], [1440, 120, 300])
+        XCTAssertEqual(chip.codec, .hevc)
         ability.pyrowave = false
-        XCTAssertEqual(wish.plan(setup, ability: ability, pc: pc).codec, .hevc)
-        XCTAssertNotNil(wish.plan(setup, ability: ability, pc: pc).notes[.codec])
+        let plan = Plan(setup.trying(.pyrowave, megabits: 1200), ability: ability, pc: pc)
+        XCTAssertEqual(plan.codec, .hevc)
+        XCTAssertNotNil(plan.notes[.codec])
     }
 
     func testWhatIsMissingIsSaidInOneSentence() {
@@ -564,7 +532,7 @@ final class TestPageTests: XCTestCase {
         var shine = ShineStatus(version: "1", can: ["trial", "clip"])
         XCTAssertNotNil(TestNeeds.missing(pc: nil, info: nil, shine: nil))
         XCTAssertTrue(TestNeeds.missing(pc: pc, info: nil, shine: nil)!.contains("doesn't answer"))
-        XCTAssertTrue(TestNeeds.missing(pc: pc, info: info, shine: shine)!.contains("need DuoShine"))
+        XCTAssertTrue(TestNeeds.missing(pc: pc, info: info, shine: shine)!.contains("needs DuoShine"))
         info.duoShine = 1
         XCTAssertNil(TestNeeds.missing(pc: pc, info: info, shine: shine))
         XCTAssertNotNil(TestNeeds.missing(pc: pc, info: info, shine: nil))
@@ -586,9 +554,5 @@ final class TestPageTests: XCTestCase {
         let paced = (0..<60).map { DecodeTime(handed: UInt64($0) * 8333, ready: UInt64($0) * 8333 + 2000) }
         let fast = (0..<60).map { DecodeTime(handed: UInt64($0) * 2000, ready: UInt64($0) * 2000 + 2000) }
         XCTAssertEqual(DecodeJudge.judge(paced, fps: 120, fast: fast).could, 500, accuracy: 1)
-        XCTAssertTrue(WifiSpeed(rate: "1201", signal: "-50")!.warns())
-        XCTAssertEqual(WifiSpeed(rate: "1201", signal: "-50")!.summary, "1201 Mbps, probably 80 MHz")
-        XCTAssertFalse(WifiSpeed(rate: "2882", signal: "-50")!.warns())
-        XCTAssertFalse(WifiSpeed(rate: "1201", signal: "-50", date: Date(timeIntervalSinceNow: -601))!.warns())
     }
 }

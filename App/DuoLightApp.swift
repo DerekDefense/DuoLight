@@ -112,7 +112,6 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         Self.say(screen, "Big display")
         Log.shared.add("Big display: \(Self.hdrWords(screen))")
         screen.overscanCompensation = .none
-        if ModeTest.shared.isRunning { ModeTest.shared.came(scene); return }
         // The mode can only be chosen before there is a window.
         Task { [weak self, weak scene] in
             await Self.settle(Model.shared.player.displayHeight, on: screen)
@@ -132,37 +131,25 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
         Model.shared.player.displayWish = { [weak screen] height in if let screen { Self.take(height, on: screen) } }
     }
 
-    /// Gives the display to the video layer alone, or back to the window with everything else.
-    static func straight(_ yes: Bool) {
-        guard let window = current?.window, let scene = window.windowScene else { StraightWay.shared.close(); return }
-        if yes { StraightWay.shared.open(on: scene) } else { StraightWay.shared.close() }
-        window.isHidden = yes
-    }
-
-    /// Chooses the mode, also if it is the one that there is. UIKit takes a choice only before there is a window.
+    /// Chooses the mode, if there is a better one than the present, and waits until the system has followed, but not for long: the game waits too.
     private static func settle(_ height: Int?, on screen: UIScreen) async {
-        let size = { (mode: UIScreenMode) in Size(Int(mode.size.width), Int(mode.size.height)) }
-        guard let wanted = DisplayMode.choose(screen.availableModes.map(size), current: screen.currentMode.map(size), height: height) else { return }
-        let isExact = { DisplayMode.isExact(wanted, points: (Double(screen.bounds.width), Double(screen.bounds.height)), scale: Double(screen.scale)) }
-        guard screen.currentMode.map(size) != wanted || !isExact(), let mode = screen.availableModes.first(where: { size($0) == wanted }) else { return }
-        screen.currentMode = mode
-        // Until the system has followed, but not for long: the game waits for the display.
-        for _ in 0..<8 where screen.currentMode.map(size) != wanted || !isExact() { try? await Task.sleep(for: .milliseconds(100)) }
-        say(screen, "Display mode chosen, \(isExact() ? "exact" : "still shrunk")")
+        guard let wanted = take(height, on: screen) else { return }
+        for _ in 0..<8 where screen.currentMode?.size != wanted.size { try? await Task.sleep(for: .milliseconds(100)) }
     }
 
-    /// The mode for a picture of this height: see `DisplayMode`.
-    private static func take(_ height: Int?, on screen: UIScreen) {
+    /// Asks for the mode for a picture of this height, see `DisplayMode`, and returns it. Nil if the present one will do.
+    @discardableResult private static func take(_ height: Int?, on screen: UIScreen) -> UIScreenMode? {
         let size = { (mode: UIScreenMode) in Size(Int(mode.size.width), Int(mode.size.height)) }
         // Among equals the one that is there stays, as a mode doesn't say how fast it is.
         guard let current = screen.currentMode, let wanted = DisplayMode.choose(screen.availableModes.map(size), current: size(current), height: height),
-              wanted != size(current), let mode = screen.availableModes.first(where: { size($0) == wanted }) else { return }
+              wanted != size(current), let mode = screen.availableModes.first(where: { size($0) == wanted }) else { return nil }
         screen.currentMode = mode
         Log.shared.add("Display mode asked for: \(wanted.text)")
         Task { @MainActor [weak screen] in
             try? await Task.sleep(for: .seconds(1))
             if let screen { say(screen, "A second later") }
         }
+        return mode
     }
 
     /// What may tell whether a display shows HDR, for reports.
@@ -172,16 +159,14 @@ final class BigDisplay: UIResponder, UIWindowSceneDelegate {
     }
 
     /// Everything that the system says about a display, for reports.
-    static func say(_ screen: UIScreen, _ when: String) {
+    private static func say(_ screen: UIScreen, _ when: String) {
         func words(_ size: CGSize) -> String { "\(Int(size.width)) x \(Int(size.height))" }
         let modes = screen.availableModes.map { words($0.size) }.joined(separator: ", ")
         Log.shared.add("\(when): modes \(modes). Preferred \(screen.preferredMode.map { words($0.size) } ?? "none"), current \(screen.currentMode.map { words($0.size) } ?? "none"), bounds \(words(screen.bounds.size)) at \(screen.scale), native \(words(screen.nativeBounds.size)) at \(screen.nativeScale), \(screen.maximumFramesPerSecond) Hz, HDR headroom \(String(format: "%.1f", screen.potentialEDRHeadroom))")
     }
     func sceneDidDisconnect(_ scene: UIScene) {
-        ModeTest.shared.went(scene)
         window = nil
         guard Self.current === self else { return }
-        StraightWay.shared.close()
         Self.current = nil
         Model.shared.bigDisplay = false
         Model.shared.player.displayWish = { _ in }
@@ -216,11 +201,6 @@ struct RootView: View {
     @Environment(Model.self) private var model
     @Environment(Player.self) private var player
 
-    /// Only while there is nothing to say over the game, as nothing else is on the display then. Asked here, as the display's own window is hidden.
-    private var goesStraight: Bool {
-        model.bigDisplay && player.phase == .playing && !player.sample && !model.deck.isLeaving && player.setup.choice(.output) == "direct" && player.plan.map { $0.codec != .pyrowave } == true
-    }
-
     private var onItsSide: Bool {
         if UIDevice.current.userInterfaceIdiom == .pad { return Staging.isOn }
         // With the game on a big display, the page for fingers can be held either way.
@@ -236,8 +216,6 @@ struct RootView: View {
         .background(player.phase == .idle ? Color(uiColor: .systemBackground) : .black)
         .onChange(of: onItsSide, initial: true) { Front.turn(onItsSide) }
         .onChange(of: player.phase == .idle, initial: true) { Front.wantDisplay(player.phase != .idle) }
-        .onChange(of: goesStraight, initial: true) { BigDisplay.straight(goesStraight) }
-        .onChange(of: model.bigDisplay && player.needsOtherCodec) { _, needs in if needs { player.sayOtherCodec() } }
         .onHingeChange { _, new in model.fold(to: new.hinge.map { $0.status == .closed ? .closed : $0.status == .partiallyOpen ? .half : .open }) }
     }
 }

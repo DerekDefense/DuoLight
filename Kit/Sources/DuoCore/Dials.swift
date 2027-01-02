@@ -34,28 +34,22 @@ public struct KnobInfo: Identifiable, Sendable {
     public var short: String {
         switch knob {
         case .fullColour: "4:4:4"
-        case .tenBit: "10-bit"
-        case .encryptPicture: "Encrypt"
         case .soundOnPC: "PC speakers"
         case .swapButtons: "Swap A/B"
         case .ownScreen: "PC's screen"
         case .accurate: "Accurate"
         case .everyChannel: "Force surround"
         case .slowMegabits: "Slow Wi-Fi"
-        case .output: "Display"
-        case .correction: "Correction"
         default: name
         }
     }
     /// Whether it means anything as things are set. One's own height only counts when that is chosen, a slow Wi-Fi only on Wi-Fi,
-    /// forcing HDR only with HDR, and the way to a display only on one.
+    /// and forcing HDR only with HDR.
     public func isShown(in setup: Setup) -> Bool {
         switch knob {
         case .ownHeight: setup.choice(.resolution) == "own"
         case .slowMegabits: setup.byCable != true
         case .forceHDR: setup.flag(.hdr)
-        case .output: setup.onDisplay == true
-        case .correction: setup.onDisplay == true && setup.choice(.output) == "corrected"
         default: true
         }
     }
@@ -136,8 +130,6 @@ public enum Dials {
                      range: .steps([0, 5, 10, 15, 20, 30, 40, 50], unit: "%"), effect: .fromPC),
             KnobInfo(knob: .slowMegabits, name: "When Wi-Fi is slow", look: "If Wi-Fi loses much more than usual during a game, this bitrate is offered for the rest of it. Automatic is half of the bitrate.",
                      range: .steps([0] + megabits, unit: "Mbps"), effect: .atOnce),
-            KnobInfo(knob: .encryptPicture, name: "Encrypt picture and sound", look: "Costs next to nothing on these devices. What you press is always encrypted.",
-                     range: .flag, effect: .reconnect),
         ]),
         Dial(id: "size", name: "Resolution", symbol: "viewfinder", knobs: [
             KnobInfo(knob: .resolution, name: "Resolution", look: "Automatic gives every pixel of the screen its own. Look at small text and thin wires. Fewer pixels are easier for the PC.",
@@ -148,10 +140,6 @@ public enum Dials {
                      range: .choices([("whole", "Fit the screen"), ("wide", "16:9, whole picture"), ("fill", "16:9, fill")]), effect: .fromPC),
             KnobInfo(knob: .ownScreen, name: "The PC's screen", look: "The game gets a screen of exactly this device's size, speed and HDR. The TV goes dark while you play and comes back when you leave. Needs DuoShine on SteamOS.",
                      range: .choices([("own", "Made for this device"), ("tv", "Same as the TV")]), effect: .fromPC),
-            KnobInfo(knob: .output, name: "Way to the display", look: "iPadOS enlarges what an app draws for a display and shrinks it again, which makes fine lines wavy. Corrected draws the picture so that it comes out right after that, and works with every codec. Take over asks it to set the display up for the game alone, and the display may turn black for a moment. Straight through leaves DuoLight’s own drawing out: no HDR brightness, no figures, and not with PyroWave. If something looks wrong, try the others.",
-                     range: .choices([("own", "Take over"), ("plain", "Standard"), ("corrected", "Corrected"), ("video", "Video"), ("half", "Video, 4:2:0"), ("direct", "Straight through")]), effect: .atOnce),
-            KnobInfo(knob: .correction, name: "Correction strength", look: "Look at small text and thin lines. Too low is soft, too high puts thin pale or dark lines around edges. Begin with 3.",
-                     range: .steps(Shrink.strengths.map(Double.init), unit: ""), effect: .atOnce),
             KnobInfo(knob: .upscale, name: "Enlarging", look: "Only matters when the picture has fewer pixels than the screen. Crisp keeps edges tighter; it can make noise tighter too.",
                      range: .choices([("smooth", "Smooth"), ("crisp", "Crisp")]), effect: .atOnce),
             KnobInfo(knob: .sharpen, name: "Edge lift", look: "Lifts soft edges. Pale outlines around things mean too much.",
@@ -160,8 +148,6 @@ public enum Dials {
         Dial(id: "motion", name: "Motion", symbol: "wind", knobs: [
             KnobInfo(knob: .speed, name: "Frame rate", look: "Turn the camera slowly and follow something with your eyes. Higher is clearer in motion and quicker to answer.",
                      range: .steps([30, 40, 60, 80, 90, 100, 120], unit: "fps"), effect: .fromPC),
-            KnobInfo(knob: .pacing, name: "Timing", look: "Even shows frames at a steady beat. Soonest shows each one the moment it is ready: quicker, sometimes less smooth. Quick is on trial: even as well, and each picture goes to the screen without a place asked for in advance.",
-                     range: .choices([("even", "Even"), ("soonest", "Soonest"), ("quick", "Quick")]), effect: .atOnce),
         ]),
         Dial(id: "colour", name: "Colour", symbol: "circle.lefthalf.filled", knobs: [
             KnobInfo(knob: .hdr, name: "HDR", look: "Look at lamps, sky and fire: they should be bright without washing out. The game needs HDR on too.",
@@ -172,8 +158,6 @@ public enum Dials {
                      range: .steps([0, 400, 600, 800, 1000, 1300, 1600, 1800, 2000, 2200, 2500, 3000, 4000], unit: "nits"), effect: .fromPC),
             KnobInfo(knob: .accurate, name: "Accurate brightness", look: "While a game shows HDR, sets this screen to the brightness that HDR is made for, and puts yours back when you leave. Moving iOS's own slider overrides it.",
                      range: .flag, effect: .atOnce),
-            KnobInfo(knob: .tenBit, name: "Smooth shades (10-bit)", look: "Look at fog and evening skies: bands should disappear. HDR always uses it.",
-                     range: .flag, effect: .reconnect),
             KnobInfo(knob: .glow, name: "Brightness", look: "Moves everything up or down before it reaches the screen.",
                      range: .steps([50, 60, 70, 80, 90, 100, 110, 120, 130, 140, 150], unit: "%"), effect: .atOnce),
             KnobInfo(knob: .vividness, name: "Vividness", look: "100% is what the game's makers chose.",
@@ -221,9 +205,9 @@ public struct KnobGroup: Identifiable, Sendable {
 public enum GameMenu {
     public static let groups: [KnobGroup] = {
         let most: [Knob] = [.megabits, .codec, .speed, .hdr, .forceHDR, .fullColour, .volume]
-        return [KnobGroup(id: "main", name: "Main", symbol: "star", knobs: most.map(Dials.info))] + Dials.all.map { dial in
-            let connection = dial.id == "stream"
-            return KnobGroup(id: dial.id, name: connection ? "Connection" : dial.name, symbol: connection ? "point.3.connected.trianglepath.dotted" : dial.symbol, knobs: dial.knobs.filter { !most.contains($0.knob) })
+        return [KnobGroup(id: "main", name: "Main", symbol: "star", knobs: most.map(Dials.info))] + Dials.all.compactMap { dial in
+            let connection = dial.id == "stream", rest = dial.knobs.filter { !most.contains($0.knob) }
+            return rest.isEmpty ? nil : KnobGroup(id: dial.id, name: connection ? "Connection" : dial.name, symbol: connection ? "point.3.connected.trianglepath.dotted" : dial.symbol, knobs: rest)
         }
     }()
 }
@@ -238,9 +222,8 @@ public enum SettingsPage {
         Part(home: home, groups: Dials.all.compactMap { dial in
             let knobs = dial.knobs.filter { $0.knob.home == home }
             guard !knobs.isEmpty else { return nil }
-            guard dial.id == "stream" else { return KnobGroup(id: dial.id, name: dial.name, symbol: dial.symbol, knobs: knobs) }
-            return home == .way ? KnobGroup(id: "way", name: "Connection", symbol: "point.3.connected.trianglepath.dotted", knobs: knobs)
-                : KnobGroup(id: "encryption", name: "Encryption", symbol: "lock", knobs: knobs)
+            return dial.id == "stream" ? KnobGroup(id: "way", name: "Connection", symbol: "point.3.connected.trianglepath.dotted", knobs: knobs)
+                : KnobGroup(id: dial.id, name: dial.name, symbol: dial.symbol, knobs: knobs)
         })
     }
 }

@@ -106,7 +106,7 @@ public struct Plan: Equatable, Sendable {
     public var codec = Codec.hevc
     public var fullColour = false, tenBit = false, hdr = false
     public var channels = 2
-    public var encryptPicture = true, soundOnPC = false
+    public var soundOnPC = false
     public var protection = 20
     /// Whether the game should get a screen made for this device, and not the TV's.
     public var ownScreen = true
@@ -125,7 +125,6 @@ public struct Plan: Equatable, Sendable {
         fps = min(Int(setup.number(.speed)), ability.hertz)
         if Int(setup.number(.speed)) > ability.hertz { notes[.speed] = "This screen shows \(ability.hertz) at most." }
         megabits = Int(setup.number(.megabits))
-        encryptPicture = setup.flag(.encryptPicture)
         soundOnPC = setup.flag(.soundOnPC)
         protection = Int(setup.number(.protection))
         channels = switch setup.choice(.speakers) { case "7.1": 8; case "5.1": 6; default: 2 }

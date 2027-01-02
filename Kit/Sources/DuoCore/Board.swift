@@ -126,8 +126,7 @@ public struct Judge: Sendable {
         if r.shownFPS < r.arrivingFPS * 0.95 {
             let why = r.passedLately, own = why[.decoder] + why[.screen]
             // Frames that arrive and are neither shown nor counted here got stuck in the decoder.
-            if own > why[.network] && own > why[.choice] || why.sum == 0 { return device }
-            if why[.network] >= why[.choice] { return .late }
+            return own > why[.network] || why.sum == 0 ? device : .late
         }
         return r.madeFPS < fps * 0.9 ? .slowGame : .smooth
     }

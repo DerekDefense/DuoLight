@@ -56,7 +56,7 @@ struct HomeView: View {
         .sheet(item: $sheet) { which in
             switch which {
             case .add: AddView()
-            case .about: AboutView(pc: pc)
+            case .about: AboutView()
             case .colours: ColourView()
             case .settings: SettingsView(game: games.indices.contains(chosen) ? games[chosen] : nil, pc: pc)
             }

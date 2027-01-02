@@ -20,7 +20,6 @@ Automated tests run on simulators and test PCs. The open points below need real 
 
 | | Expected |
 | --- | --- |
-| **ⓘ, Check decoding speed** on each device | PyroWave under 8.3 ms per frame allows 120 fps. *PyroWave with compressed memory* says that the picture is the same in every test, and which way the device uses from now on |
 | **Try the picture** on the inner screen | highlights clearly brighter than white, no stutter |
 | **Try the picture** with **Accurate brightness** on, from a dark and from a bright start | the screen moves smoothly to one place and rests there, the same one each time. The setting says that it is right |
 | The same, then **Leave**, Control Centre, the slider, another app, folding | your own brightness is back, and a slider moved by hand is left alone |
@@ -56,8 +55,6 @@ Automated tests run on simulators and test PCs. The open points below need real 
 | **Leave**, then the same with the connection lost | the TV has the game at once, and after a minute |
 | **The PC's screen** to *Same as the TV* and back during a game | the game goes on |
 | A game's own HDR calibration, with **HDR brightness** on *Automatic* | the pattern disappears near the figure that DuoLight shows |
-| *Corrected* on a 4K display, at each **Correction strength**, with small text and *Fine lines*, in HDR too | Sharper than *Standard*, without pale or dark outlines at 3. The report says that no or few pictures were done too late at 120 fps |
-| DuoShine's test picture *Fine lines* on a 4K display, with each **Way to the display** | *Video*: even lines, as by HDMI from the PC. The report says that its pictures weren't put together with anything else |
 | DuoShine's test picture *Brightest* on a display with **Force HDR**, with **HDR brightness** on *Automatic*, and the same picture mode for both of the display's inputs | it ends at the same figure as by HDMI from the PC |
 | The same with **HDR brightness** on a lower figure | it ends at that one |
 | Restart the PC afterwards | the TV shows Gaming Mode as before |
@@ -74,17 +71,13 @@ Automated tests run on simulators and test PCs. The open points below need real 
 | Connect a 4K 120 Hz HDR display and play | the figures show 3840×2160, 120 fps, HDR on the display, and the iPad shows the dark page with the touchpad |
 | On that page: move, click, two fingers, rest and drag; then *Keyboard* | the pointer and the wheel follow on the PC; what is typed arrives, also in a game, and Ctrl holds for one key |
 
-## Open: Test your setup and a slow Wi-Fi
+## Open: Find the best settings and a slow Wi-Fi
 
 | | Expected |
 | --- | --- |
 | **Find the best settings** by cable and by Wi-Fi | a card within a minute or two. Its bitrate plays without loss in a game |
-| The network test twice in a row on the same connection | about the same figure both times |
-| Both link speeds under the result | those of the adapter and of the PC |
-| Decoder, every codec, then *1 minute, for heat* with PyroWave at a high bitrate | a result in words. Warm devices say how much slower they got |
 | Leave the page, or the app, in the middle of a test | it stops, and the next one starts as usual |
 | The whole page with a controller | everything can be reached and changed, and B stops a test before it goes back |
-| The shortcut as the page says, then open DuoLight | *Wi-Fi's speed* shows the rate, and the step names match what Shortcuts shows |
 | Play on Wi-Fi, then make it worse (farther away, or a narrower channel on the router) | after some seconds one note with a bitrate. A tap takes it, the picture goes on, and the menu has the way back |
 | The same with a controller, half folded, and with a display | the row begins with the tile; the dials and the display say it, with the button where it can be reached |
 | Play on a good Wi-Fi for a long time | no note |

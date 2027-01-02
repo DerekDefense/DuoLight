@@ -40,7 +40,7 @@ If another game is still running on the PC, DuoLight names it and asks before cl
 
 The menu has two shapes. For touch, it is a panel at the side of the game with everything in one place. For a controller, it is a row at the bottom. The one that suits what was used last appears, and it changes while it is open: pick up the controller, or touch the screen.
 
-What is changed most comes first: bitrate, codec, frame rate, HDR, 4:4:4 and volume. The rest follows in groups: **Connection, Resolution, Motion, Colour, Sound** and **Controller**. The game keeps running behind the menu, and the controller doesn't reach it meanwhile.
+What is changed most comes first: bitrate, codec, frame rate, HDR, 4:4:4 and volume. The rest follows in groups: **Connection, Resolution, Colour, Sound** and **Controller**. The game keeps running behind the menu, and the controller doesn't reach it meanwhile.
 
 Changes belong to the current game, and return the next time. **Use for every game** makes them the rule for all.
 
@@ -52,20 +52,18 @@ What a setting goes by depends on what it is for:
 | --- | --- |
 | Bitrate, codec, 4:4:4, loss protection | Wi-Fi and cable, see [below](#wi-fi-and-cable) |
 | Resolution, motion, colour, sound | each screen. On an iPhone Duo, the outer screen and half folded follow the inner one until something is changed for them |
-| Controller, encryption | everything |
+| Controller | everything |
 
 A setting that was changed says what it goes back to, such as **Back to 200 Mbps**. With a controller, X does it in *Settings*. At the end of *Settings* is a list of all games with settings of their own, each with a reset, and **Reset to DuoLight's Settings** for what counts for every game.
 
 - **Bitrate** starts at 150 Mbps on iPhone, and 200 Mbps on iPad and external displays, or 300 Mbps by cable. It goes up to 2,400 Mbps with DuoShine and 780 Mbps with Sunshine. PyroWave needs more than the other codecs, so it has a value of its own, 500 Mbps at first.
 - **Resolution**, in the group of the same name, is how many pixels the PC draws. *Automatic* gives every pixel of the screen its own, and no more than 4K on a connected display. On an iPhone Duo that is the inner screen's size, also while it is folded. 4K, 1440p, 1080p and *Own height* set the short side, and the picture keeps the screen's shape. A size above the display's usual mode is used if the display has a mode of exactly that size.
-- **Way to the display**, under *Resolution* while a display has the game, is how the picture gets there. iPadOS can enlarge what an app draws and then shrink it to the display's size, which makes fine lines wavy. *Corrected* draws the game so that it comes out right after that. **Correction strength**, below it, goes from softer to sharper: look at small text, and choose the highest step without thin outlines around it. *Take over* asks the system to set the display up for the game alone, and the display may turn black for a moment. iPadOS offers that only to apps that name a camera, which DuoLight does without ever opening it. If that looks wrong, try *Standard*, or *Video*, which hands the game over as a film's pictures. With *Video*, the delay that the figures show for the screen is an estimate. *Straight through* hands over what the PC sends as it is, and DuoLight draws nothing itself: *HDR brightness*, the other looks and the figures over the game don't count, and PyroWave can't be shown this way.
 - **The PC's screen**, under *Resolution*, is for SteamOS with DuoShine 1.4.0 or newer. See [below](#the-pcs-screen).
 - **Force HDR**, under *HDR* while that is on, sends HDR to a screen for which iPadOS says it has none, as it does for some displays that show it. Off at first. If the picture then looks pale or wrong, turn it off. Televisions keep a picture mode for each input: choose the one for games for this device's input too, with HGiG if there is one, or the television may fit the brightness to its own idea of the picture. The brightness is taken as 1,000 nits unless you set one under *HDR brightness*, as iPadOS doesn't say what such a display reaches.
 - **HDR brightness**, under *Colour*, is the brightest that the picture gets. *Automatic* works it out from this device's screen. A lower figure softens the highlights at once, and leaves ordinary white and everything darker as it is. With DuoShine 1.4.0 or newer on SteamOS, games are told as well, and make their picture for it once they start again. If a game asks for a maximum brightness in its own HDR settings, give it the same figure. To find a display's figure, use the test picture *Brightest* in DuoShine's panel, with *HDR brightness* on *Automatic* meanwhile.
 - **Accurate brightness**, under *Colour*, sets this device's screen for HDR while a game shows it. HDR is made for a screen on which ordinary white has about 203 nits. A brighter one shows everything too bright and has less left for highlights, and a darker one hides what is in the shadows. DuoLight needs a few seconds to find the place, and one move from the next game on. Your own brightness comes back when you leave, open Control Centre or go to another app. If you move the slider, DuoLight leaves it alone until the game ends, or until you turn the setting off and on. In the menu it says whether the brightness is right now. It can only set the screen of the device itself, not a connected display. In a bright room you may prefer more light than is accurate: then turn it off.
-- **Motion** shows frames with a small, steady delay for even movement. *Timing: Soonest* shows them as early as possible instead. *Quick* is as even, and tries to have each one on the screen a refresh sooner. It is on trial.
-- **Without a new connection:** size, frame rate, bitrate and error correction with DuoShine, from DuoShine 1.2.2 on also the codec, HDR, 10-bit and 4:4:4, and from 1.4.0 on the PC's screen and the HDR brightness. Otherwise a change needs a new connection, which takes a few seconds. If the PC doesn't answer a change, the game goes on, and DuoLight asks what arrived and sends the newest settings again.
-- **Video encryption** is on by default and can be turned off. Controller input is always encrypted.
+- **Without a new connection:** size, frame rate, bitrate and error correction with DuoShine, from DuoShine 1.2.2 on also the codec, HDR and 4:4:4, and from 1.4.0 on the PC's screen and the HDR brightness. Otherwise a change needs a new connection, which takes a few seconds. If the PC doesn't answer a change, the game goes on, and DuoLight asks what arrived and sends the newest settings again.
+- **Encryption** is always on for controller input, and for picture and sound wherever the PC can do it, as DuoShine does.
 
 ### Wi-Fi and cable
 
@@ -113,14 +111,11 @@ SteamOS draws games for the TV, with its shape, size and HDR. With DuoShine 1.4.
 
 While the menu is open and the figures are off, a strip at the top shows what is received and displayed. Orange marks a value that differs from the one requested, and the setting explains why.
 
-## Test your setup
+## Find the best settings
 
-At the top of *Settings* and of **ⓘ**. It measures what your network and this device can really do with your PC. It needs DuoShine 1.4.0-beta.6 or newer and a paired PC, and it can't run while a game is streamed. The screen stays on during a test, and leaving the page or the app stops it. With a controller, up and down choose, left and right change, the shoulder buttons go from part to part, and B stops a test or goes back.
+At the top of *Settings*. One button tests the network to your PC and then how fast this device decodes, over the connection in use and for this screen as it is set. It needs DuoShine 1.4.0-beta.6 or newer and a paired PC, takes a minute or two, and can't run while a game is streamed. Leaving the page or the app stops it.
 
-- **Find the best settings** does both of the tests below, over the connection in use, for this screen as it is set. The answer is a codec and a bitrate, such as *By cable: PyroWave, 1600 Mbps*, with what set the limit: the network or this device. **Use for cable** or **Use for Wi-Fi** makes it the rule for that connection, for every game. Without that, nothing changes.
-- **Network** has the PC send more and more, and ends with a longer run at what held. Each step shows the share lost, the delay, the jitter (how much longer the worst took than usual) and the longest pause. The last few results of each connection are kept. By Wi-Fi, **Use when Wi-Fi is slow** takes the advised bitrate for that setting.
-- **Decoder** has the PC make a short clip with the codec, resolution, frame rate, bitrate and colour that you choose, and decodes it again and again, without showing it. It says whether this device holds the frame rate and with how much to spare, or about how fast it is. *1 minute, for heat* shows whether it gets slower when warm. **Find the most** looks for the largest bitrate of PyroWave with the rest as it is.
-- **Wi-Fi's speed** is the rate at which the device is linked to the router. DuoLight can't read it, but the Shortcuts app can, and the page says how to set that up once. A rate that points to an 80 MHz channel is mentioned when a game starts, once until DuoLight is started again. That is a guess from the rate and the signal.
+The answer is a codec and a bitrate, such as *By cable: PyroWave, 1600 Mbps*, with what set the limit: the network or this device. **Use for cable** or **Use for Wi-Fi** makes it the rule for that connection, for every game. Without that, nothing changes.
 
 **During a game by Wi-Fi,** DuoLight watches for frames that are lost or late. If Wi-Fi carries clearly less than it did, a note offers a lower bitrate for a few seconds: tap it, or with a controller open the menu, where it is the first in the row. The game is held to it until it ends, you choose to go back, you change the bitrate, or a cable takes over. No setting is changed. **When Wi-Fi is slow**, among the connection's settings, chooses what is offered: half of the bitrate, or a figure of your own.
 
@@ -166,8 +161,6 @@ The device shows no game meanwhile. It is nearly dark:
 - **The PC doesn't appear:** check that both are on the same network and that DuoLight may use the local network (*Settings, Apps, DuoLight, Local Network*). **Add a PC** takes an address.
 - **The PC shows up twice** after changing between Sunshine and DuoShine: each has an identity of its own. Pair the new one and remove the old one from the menu at the top left.
 - **Stutter:** lower the bitrate. Connect the PC to the router by cable, and if you can, the device too.
-- **Speed of this device:** **ⓘ, Check decoding speed** measures how fast it decodes each codec, and chooses the faster of two ways for PyroWave.
-- **Fine lines are wavy on a connected display:** **ⓘ, Test display modes** shows lines of one pixel in each of the display's modes, and says in which iPadOS draws with the display's own pixels. It takes about two minutes. **Compare fine lines** shows numbered squares, each drawn to make up for one way in which iPadOS may shrink the picture: choose the most even one. **Play fine lines as a film** shows whether films are shrunk too. All three are in the report.
 - **Reporting a problem:** **ⓘ, Read the report** collects what happened since the app was opened. It contains no names, addresses or keys, and stays on the device until you share it.
 
 ## Current limits

@@ -460,11 +460,9 @@ struct Advice: View {
         case .protection: return ("\(f.lostFrames)", f.repaired > 0 ? "frames lost, \(f.repaired) pieces repaired" : "frames lost")
         case .resolution, .ownHeight, .fit, .upscale, .sharpen: return f.picture.map { ("\($0.width)×\($0.height)", "arriving") }
         case .speed: return (String(format: "%.0f", f.shownFPS), "frames shown a second")
-        case .pacing: return (String(format: "%.1f", f.unevenness), "ms uneven")
         case .hdr: return f.picture.map { ($0.hdr ? "HDR" : "SDR", "arriving") }
         case .peak: return player.plan?.peak.map { ("\($0)", "nits at most") }
         case .fullColour: return f.picture.map { ($0.fullColour ? "4:4:4" : "4:2:0", "arriving") }
-        case .tenBit: return f.picture.map { ("\($0.bits)-bit", "arriving") }
         case .speakers: return f.channels > 0 ? (f.channels == 8 ? "7.1" : f.channels == 6 ? "5.1" : "2.0", player.sound.way.rawValue.lowercased()) : nil
         default: return nil
         }

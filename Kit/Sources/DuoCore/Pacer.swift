@@ -8,12 +8,10 @@ public enum Passed: Int, CaseIterable, Sendable {
     case decoder
     /// It was ready in time, and the screen didn't take it.
     case screen
-    /// *Timing: Soonest* shows only the newest.
-    case choice
 
     /// For the report, after a number.
     var words: String {
-        switch self { case .network: "came late"; case .decoder: "decoded late"; case .screen: "not taken by the screen"; case .choice: "for a newer one" }
+        switch self { case .network: "came late"; case .decoder: "decoded late"; case .screen: "not taken by the screen" }
     }
 }
 
@@ -22,7 +20,6 @@ public enum Passed: Int, CaseIterable, Sendable {
 /// Frames leave the PC at a steady beat and arrive unevenly. The PC stamps each with its own clock, so the beat can be
 /// rebuilt: every frame is due at its beat plus one shared delay, just long enough that nearly all frames make it.
 public struct Pacer: Sendable {
-    public enum Style: Sendable { case even, soonest }
     public struct Ready: Equatable, Sendable {
         /// The PC's time for the frame in microseconds.
         public var time = 0.0
@@ -31,7 +28,6 @@ public struct Pacer: Sendable {
         public init() {}
     }
 
-    public var style: Style
     private let frame: Double                      // microseconds between frames
     private var last: UInt32?, high: Int64 = 0      // the PC's clock runs around every 13 hours
     private var stamps: [Double] = [], beat: Double?
@@ -41,9 +37,7 @@ public struct Pacer: Sendable {
     private var lag: Double?
     private var free = 0.0, onTime = 0.0
 
-    public init(style: Style, fps: Int) {
-        self.style = style; frame = 1_000_000 / Double(max(fps, 1))
-    }
+    public init(fps: Int) { frame = 1_000_000 / Double(max(fps, 1)) }
 
     /// Notes a frame that has `arrived` in full, and is decoded `now`.
     public mutating func ready(stamp: UInt32, arrived: UInt64, at now: UInt64) -> Ready {
@@ -68,7 +62,7 @@ public struct Pacer: Sendable {
         var ready = Ready()
         ready.time = time
         let late = delay - delays.middle, own = onTime - time - works.middle
-        ready.ifPassed = late < frame / 4 ? (style == .soonest ? .choice : .screen) : own > late / 2 ? .decoder : .network
+        ready.ifPassed = late < frame / 4 ? .screen : own > late / 2 ? .decoder : .network
         return ready
     }
 
@@ -106,7 +100,7 @@ public struct Pacer: Sendable {
         let notice = self.notice.map { $0 + (asked - $0) / 30 } ?? asked
         self.notice = notice
         guard !times.isEmpty else { return nil }
-        guard style == .even, let offset, times.count <= 6 else { lag = nil; return times.count - 1 }
+        guard let offset, times.count <= 6 else { lag = nil; return times.count - 1 }
         let target = Double(target), due = offset + notice
         if let lag, lag > due, lag < due + refresh * 1.125 {
             guard let index = times.lastIndex(where: { $0 <= target - lag + refresh / 2 }) else { return nil }
@@ -125,7 +119,7 @@ public struct Waiting<Frame> {
     private let figures: Figures?
     private var frames: [(frame: Frame, ready: Pacer.Ready)] = []
 
-    public init(style: Pacer.Style, fps: Int, figures: Figures?) { pacer = Pacer(style: style, fps: fps); self.figures = figures }
+    public init(fps: Int, figures: Figures?) { pacer = Pacer(fps: fps); self.figures = figures }
 
     public mutating func add(_ frame: Frame, stamp: UInt32, arrived: UInt64, ready: UInt64) {
         frames.append((frame, pacer.ready(stamp: stamp, arrived: arrived, at: ready)))

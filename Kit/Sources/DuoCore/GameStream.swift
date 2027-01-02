@@ -257,7 +257,7 @@ public final class GameStream: @unchecked Sendable {
         config.clientRefreshRateX100 = Int32(plan.fps * 100)
         config.colorSpace = plan.hdr ? COLORSPACE_REC_2020 : COLORSPACE_REC_709
         config.colorRange = COLOR_RANGE_LIMITED
-        config.encryptionFlags = plan.encryptPicture ? Int32(bitPattern: UInt32.max) : ENCFLG_NONE
+        config.encryptionFlags = Int32(bitPattern: UInt32.max)
         withUnsafeMutableBytes(of: &config.remoteInputAesKey) { $0.copyBytes(from: key) }
         withUnsafeMutableBytes(of: &config.remoteInputAesIv) { $0.copyBytes(from: iv) }
 

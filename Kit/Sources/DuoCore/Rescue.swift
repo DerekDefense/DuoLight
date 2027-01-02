@@ -92,11 +92,11 @@ public struct Rescue: Sendable {
 
     /// This knob was turned, so what was left out because of it gets another chance.
     public mutating func chosen(_ knob: Knob) {
-        if played, [.codec, .fullColour, .hdr, .forceHDR, .tenBit].contains(knob) { spare = 2 }
+        if played, [.codec, .fullColour, .hdr, .forceHDR].contains(knob) { spare = 2 }
         switch knob {
         case .codec: left = [:]
         case .fullColour: left[.fullColour] = nil
-        case .hdr, .forceHDR, .tenBit: left[.hdr] = nil; left[.tenBit] = nil
+        case .hdr, .forceHDR: left[.hdr] = nil; left[.tenBit] = nil
         case .ownScreen: left[.ownScreen] = nil
         default: break
         }

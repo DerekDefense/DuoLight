@@ -22,8 +22,6 @@ public struct DecodeResult: Codable, Equatable, Sendable {
     /// How many frames a second it gets through. For a chip that works on several at once this is only right when the frames were
     /// handed over as fast as it took them; at a stream's pace it is at least this.
     public var could = 0.0
-    /// For a run of 20 s and more: by how many percent a frame took longer in its last fifth than in its first, as a warm chip does.
-    public var slower: Double?
     public var holds = false
 
     /// The result in one sentence.
@@ -38,12 +36,12 @@ public struct DecodeResult: Codable, Equatable, Sendable {
     }
 
     public var words: String {
-        String(format: "%.1f ms a frame, %.1f at worst, %d of %d late, %.0f a second", usual, worst, late, frames, could) + (slower.map { String(format: ", %.0f%% slower by the end", max($0, 0)) } ?? "")
+        String(format: "%.1f ms a frame, %.1f at worst, %d of %d late, %.0f a second", usual, worst, late, frames, could)
     }
 }
 
 public enum DecodeJudge {
-    static let mostLate = 0.01, long = 20.0
+    static let mostLate = 0.01
 
     /// Judges a run that was to show `fps` frames a second. The first few don't count: the decoder is still getting ready.
     /// `fast`: the times of a short run as fast as the decoder takes them, which says what it could do.
@@ -73,10 +71,6 @@ public enum DecodeJudge {
         }
         result.could = busy > 0 ? Double(done.count) * 1_000_000 / Double(busy) : 0
 
-        if let first = done.first, let last = done.last, Double(last.handed &- first.handed) / 1e6 >= long {
-            let fifth = max(1, took.count / 5)
-            result.slower = (middle(took.suffix(fifth)) / max(middle(took.prefix(fifth)), 0.001) - 1) * 100
-        }
         result.holds = Double(result.late) <= Double(counted.count) * mostLate && result.behind < interval
         if !fast.isEmpty { result.could = max(result.could, judge(fast, fps: fps).could) }
         return result

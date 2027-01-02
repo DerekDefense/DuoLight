@@ -5,7 +5,7 @@ import XCTest
 
 /// Plays a stream on paper: a PC that makes frames, a network, a decoder that takes one after the other, and a screen.
 struct Journey {
-    var seconds = 60.0, fps = 120.0, hertz = 120.0, style = Pacer.Style.even
+    var seconds = 60.0, fps = 120.0, hertz = 120.0
     /// Milliseconds. How far the game's own frames are from a steady beat, how exact the PC's stamps are, and how long it encodes.
     var game = 0.0...0.0, stamps = -0.5...0.5, pc = 3.0...4.0
     /// How long a frame is on the air, how much later than that it may come (on average, with a long tail), and waits of the network: how long, how often.
@@ -53,7 +53,7 @@ struct Journey {
         var dice = Dice(state: seed), result = Outcome()
         let frames = send(&dice), figures = Figures()
         var plan = Plan(); plan.fps = 120; plan.codec = .pyrowave
-        var waiting = Waiting<Int>(style: style, fps: plan.fps, figures: figures), judge = Judge(), latch = Latch()
+        var waiting = Waiting<Int>(fps: plan.fps, figures: figures), judge = Judge(), latch = Latch()
         var landed = 0, taken = 0, busy: [(ready: Double, frame: Int)] = [], ends: [Double] = [], tick = 1000.0, told = 1000.0, before = Figures.Tally()
         func us(_ ms: Double) -> UInt64 { UInt64(ms * 1000) }
         /// Everything that happens up to a moment, in its order.
@@ -142,13 +142,12 @@ final class PaceTests: XCTestCase {
     /// The decoder needs less than 5 ms. Whatever the network does, it isn't the device's fault.
     func testWhatTheNetworkHoldsBackIsNeverTheDevicesFault() {
         let ways = [("jitter", Journey(fps: 119.98, tail: 3)), ("short waits", Journey(fps: 119.98, wait: 14...19, every: 300)),
-                    ("waits, then all at once", Journey(fps: 119.98, air: 0.5, wait: 25...35, every: 1000)), ("frames that take long on the air", Journey(fps: 119.98, air: 6.5, wait: 20...30, every: 500)),
-                    ("soonest", Journey(style: .soonest, tail: 2)), ("soonest, a quiet network", Journey(fps: 119.98, style: .soonest))]
+                    ("waits, then all at once", Journey(fps: 119.98, air: 0.5, wait: 25...35, every: 1000)), ("frames that take long on the air", Journey(fps: 119.98, air: 6.5, wait: 20...30, every: 500))]
         for (name, way) in ways {
             let all = average(way, name)
             XCTAssertNil(all.verdicts[.device], name)
             XCTAssertEqual(all.passed[.decoder], 0, name)
-            if way.style == .even { XCTAssertGreaterThan(all.passed[.network]!, all.passed[.screen]! * 3, name) }
+            XCTAssertGreaterThan(all.passed[.network]!, all.passed[.screen]! * 3, name)
         }
     }
 

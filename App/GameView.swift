@@ -60,12 +60,6 @@ final class Drawing: @unchecked Sendable {
         var wished: Float = 0, own: Float = 1000
         /// HDR goes to the screen as it is, whatever room the system says there is above white.
         var forceHDR = false
-        /// *Timing: Quick*.
-        var quick = false
-        /// *Way to the display*. `direct` is `StraightWay`'s, which has nothing drawn here.
-        var output = "plain"
-        /// *Correction strength*, where the way is the corrected one.
-        var correction = 3
         /// The figures, if they are to be seen.
         var plate: Plate?
     }
@@ -87,9 +81,6 @@ final class Drawing: @unchecked Sendable {
             state.crisp = setup.choice(.upscale) == "crisp"
             state.fill = setup.choice(.fit) == "fill"
             state.forceHDR = setup.flag(.forceHDR)
-            state.quick = setup.choice(.pacing) == "quick"
-            state.output = Staging.words.contains("half") ? "half" : setup.choice(.output)
-            state.correction = Int(setup.number(.correction))
         }
     }
 }
@@ -109,32 +100,19 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
     private static let deep = MTLPixelFormat.rgba16Float
     private static let pipeline = made(for: .bgr10a2Unorm), deepPipeline = made(for: deep)
     private static let platePipeline = made(for: .bgr10a2Unorm, isPlate: true), deepPlatePipeline = made(for: deep, isPlate: true)
-    private static func made(for formats: MTLPixelFormat..., isPlate: Bool = false, isVideo: Bool = false) -> MTLRenderPipelineState {
+    private static func made(for format: MTLPixelFormat, isPlate: Bool = false) -> MTLRenderPipelineState {
         let library = GPU.device.makeDefaultLibrary()!, d = MTLRenderPipelineDescriptor()
         d.vertexFunction = library.makeFunction(name: isPlate ? "platePlace" : "cover")
-        d.fragmentFunction = library.makeFunction(name: (isPlate ? "plate" : "paint") + (isVideo ? "Video" : ""))
-        for (i, format) in formats.enumerated() where format != .invalid {
-            let target = d.colorAttachments[i]!
-            target.pixelFormat = format
-            guard isPlate else { continue }
+        d.fragmentFunction = library.makeFunction(name: isPlate ? "plate" : "paint")
+        let target = d.colorAttachments[0]!
+        target.pixelFormat = format
+        if isPlate {
             target.isBlendingEnabled = true
             target.sourceRGBBlendFactor = .one; target.destinationRGBBlendFactor = .oneMinusSourceAlpha
             target.writeMask = [.red, .green, .blue]
         }
         return try! GPU.device.makeRenderPipelineState(descriptor: d)
     }
-    /// What draws the game, and the figures over it, for one kind of target.
-    private struct Brushes {
-        let game: MTLRenderPipelineState, plate: MTLRenderPipelineState
-        init(_ game: MTLRenderPipelineState, _ plate: MTLRenderPipelineState) { self.game = game; self.plate = plate }
-        /// For a video's planes: brightness, colour, or both at once where they have the same size.
-        init(light: Bool, colour: Bool) {
-            let light = light ? MTLPixelFormat.r16Unorm : .invalid, colour = colour ? MTLPixelFormat.rg16Unorm : .invalid
-            self.init(Painter.made(for: light, colour, isVideo: true), Painter.made(for: light, colour, isPlate: true, isVideo: true))
-        }
-    }
-    private static let ordinary = Brushes(pipeline, platePipeline), bright = Brushes(deepPipeline, deepPlatePipeline)
-    private static let bothPlanes = Brushes(light: true, colour: true), lightPlane = Brushes(light: true, colour: false), colourPlane = Brushes(light: false, colour: true)
     /// One thread draws everything, away from the interface, so a busy menu can't make the game stutter.
     private static let loop: RunLoop = {
         final class Box: @unchecked Sendable { var loop: RunLoop! }
@@ -153,29 +131,7 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
     }()
 
     private let layer: CAMetalLayer, role: Role, pictures: PictureQueue, drawing: Drawing
-    private var link: CAMetalDisplayLink?, quickLink: CADisplayLink?
-
-    /// How the pictures get to the screen: with a place two refreshes ahead, with none, or as a video's, with full colour or not.
-    private enum Route: Equatable {
-        case even, quick, video(full: Bool)
-        var isVideo: Bool { if case .video = self { true } else { false } }
-    }
-    /// The one in use: on the thread that draws, and where it is started and stopped.
-    private var route = Route.even, started: Route?
-    /// Whether the system was asked to set the display up for the game alone: as above, in both places. See `Takeover`.
-    private var isOwn = false, startedOwn = false
-    /// Whether the system's shrinking is to be made up for: as above. See `Corrected`.
-    private var isCorrected = false, startedCorrected = false
-    /// The display's pixels, and the points that the system draws for those.
-    @MainActor private var sizes = (shown: CGSize.zero, drawn: CGSize.zero)
-    private let corrected = OSAllocatedUnfairLock<Corrected?>(initialState: nil)
-    @MainActor private lazy var takeover = Takeover()
-    /// Only on a connected display, and until it turns out not to work there.
-    private let video = OSAllocatedUnfairLock<VideoWay?>(initialState: nil)
-    /// Where a canvas comes from.
-    private enum Canvas { case drawable(CAMetalDrawable), video(VideoWay.Canvas, VideoWay) }
-    private weak var screen: UIScreen?
-    private let lead = OSAllocatedUnfairLock(initialState: Lead())
+    private var link: CAMetalDisplayLink?
     /// The room above ordinary white: what the screen says, and what the pictures are fitted into. See `Highlights`.
     private let screenRoom = OSAllocatedUnfairLock(initialState: 1.0)
     private var asking: Task<Void, Never>?, highlights = Highlights(), lastDrawn = 0.0
@@ -198,65 +154,9 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         CVMetalTextureCacheCreate(nil, nil, GPU.device, nil, &cache)
     }
 
-    private func wanted(_ state: Drawing.State) -> Route {
-        guard role == .game else { return .even }
-        if state.output == "video" || state.output == "half", video.withLock({ $0 != nil }) { return .video(full: state.output != "half") }
-        return state.quick ? .quick : .even
-    }
-
-    private func wantsOwn(_ state: Drawing.State) -> Bool { role == .game && state.output == "own" }
-
-    private func wantsCorrected(_ state: Drawing.State) -> Bool { role == .game && state.output == "corrected" }
-
-    @MainActor func fit(shown: CGSize, drawn: CGSize) {
-        guard sizes.shown != shown || sizes.drawn != drawn else { return }
-        sizes = (shown, drawn)
-        fitLayer(corrected: startedCorrected)
-    }
-
-    /// Gives the layer the display's own pixels, or as many points as the system shrinks to those. What each picture then needs, its size says.
-    @MainActor private func fitLayer(corrected wish: Bool) {
-        var size = sizes.shown
-        guard size.width > 0, size.height > 0 else { return }
-        if wish {
-            let (shown, drawn) = sizes
-            let one = corrected.withLock { there -> Corrected? in
-                if there?.shown != shown || there?.drawn != drawn { there = Corrected(shown: shown, drawn: drawn) }
-                return there
-            }
-            if one != nil { size = drawn }
-            Log.shared.add("Corrected: \(one == nil ? "not possible here, standard instead" : "drawn for the shrinking"), \(Int(drawn.width)) x \(Int(drawn.height)) points for \(Int(shown.width)) x \(Int(shown.height)) pixels")
-        }
-        if layer.drawableSize != size { layer.drawableSize = size }
-    }
-
-    /// Makes the way for videos ready, and gives its layer, which belongs over the other.
-    @MainActor func openVideo() -> CALayer {
-        if let there = video.withLock({ $0 }) { return there.layer }
-        let way = VideoWay()
-        way.failed = { [weak self] in
-            Log.shared.add("Video: given up. The picture goes the standard way from here on")
-            self?.video.withLock { $0 = nil }
-        }
-        video.withLock { $0 = way }
-        videoLayer = way.layer
-        return way.layer
-    }
-    private weak var videoLayer: CALayer?
-
     @MainActor func start(hertz: Int, on screen: UIScreen) {
         stop()
-        let route = wanted(drawing.now), own = wantsOwn(drawing.now), before = started, beforeOwn = startedOwn, corrected = wantsCorrected(drawing.now), beforeCorrected = startedCorrected
-        started = route; startedOwn = own; startedCorrected = corrected
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        if corrected != beforeCorrected { fitLayer(corrected: corrected) }
-        layer.isHidden = route.isVideo; videoLayer?.isHidden = !route.isVideo
-        CATransaction.commit()
-        if before?.isVideo == true, !route.isVideo { video.withLock { $0 }?.end() }
-        if before != route || beforeOwn != own || beforeCorrected != corrected, videoLayer != nil { Log.shared.add("Way to the display: \(own ? "its own" : route == .video(full: true) ? "video, 4:4:4" : route.isVideo ? "video, 4:2:0" : corrected ? "corrected" : "standard")") }
-        self.hertz = Double(hertz); self.screen = screen
-        if own, screen != UIScreen.main { takeover.begin(layer, on: screen) } else { takeover.end() }
+        self.hertz = Double(hertz)
         // The room changes with the screen's brightness, and nothing tells when.
         asking = Task { [weak self, weak screen] in
             while !Task.isCancelled, let self, let screen {
@@ -267,89 +167,30 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
             }
         }
         Self.running.withLock { $0 += 1 }
-        let range = CAFrameRateRange(minimum: Float(min(hertz, 80)), maximum: Float(hertz), preferred: Float(hertz))
-        if route != .even {
-            let quick = screen.displayLink(withTarget: self, selector: #selector(refresh)) ?? CADisplayLink(target: self, selector: #selector(refresh))
-            // This one only tells of each refresh. Where to draw is asked for here, and what was drawn is shown as soon as the screen takes
-            // it, where the other has a place for each picture two refreshes ahead.
-            quick.preferredFrameRateRange = range
-            quickLink = quick
-            lead.withLock { $0 = Lead() }
-            begin(route, own: own, corrected: corrected) { quick.add(to: Self.loop, forMode: .default) }
-            return
-        }
         let link = CAMetalDisplayLink(metalLayer: layer)
         link.delegate = self
         // One refresh is the least that can be asked for. The system adds what it needs itself.
         link.preferredFrameLatency = 1
-        link.preferredFrameRateRange = range
+        link.preferredFrameRateRange = CAFrameRateRange(minimum: Float(min(hertz, 80)), maximum: Float(hertz), preferred: Float(hertz))
         self.link = link
-        begin(.even, own: own, corrected: corrected) { link.add(to: Self.loop, forMode: .default) }
-    }
-
-    /// The one before was ended on the same thread, so by now it has let go of the layer.
-    private func begin(_ route: Route, own: Bool, corrected: Bool, _ add: @escaping () -> Void) {
+        // The one before was ended on the same thread, so by then it has let go of the layer.
         Self.loop.perform {
             // Made now, so that the figures don't cost a frame when they first appear.
-            _ = Self.ordinary; _ = Self.bright
-            if route == .video(full: true) { _ = Self.bothPlanes } else if route.isVideo { _ = Self.lightPlane; _ = Self.colourPlane }
-            if corrected { Corrected.prepare() }
-            // Another layer hasn't had the present picture yet.
-            if self.route != route { self.lastPicture = nil }
-            self.route = route; self.isOwn = own; self.isCorrected = corrected
+            _ = Self.platePipeline; _ = Self.deepPlatePipeline
             self.latch.withLock { $0 = Latch() }
-            add()
+            link.add(to: Self.loop, forMode: .default)
         }
         CFRunLoopWakeUp(Self.loop.getCFRunLoop())
     }
 
     @MainActor func stop() {
         asking?.cancel(); asking = nil
-        guard link != nil || quickLink != nil else { return }
-        let old = link, oldQuick = quickLink
-        link = nil; quickLink = nil
+        guard let old = link else { return }
+        link = nil
         Self.running.withLock { $0 -= 1 }
-        old?.isPaused = true; oldQuick?.isPaused = true
-        Self.loop.perform { old?.invalidate(); oldQuick?.invalidate() }
+        old.isPaused = true
+        Self.loop.perform { old.invalidate() }
         CFRunLoopWakeUp(Self.loop.getCFRunLoop())
-    }
-
-    /// The display goes back to how the system had it.
-    @MainActor func giveBack() { takeover.end() }
-
-    /// *Timing* or *Way to the display* was changed.
-    private func change() {
-        DispatchQueue.main.async {
-            MainActor.assumeIsolated {
-                guard self.link != nil || self.quickLink != nil, let screen = self.screen,
-                      self.started != self.wanted(self.drawing.now) || self.startedOwn != self.wantsOwn(self.drawing.now) || self.startedCorrected != self.wantsCorrected(self.drawing.now) else { return }
-                self.start(hertz: Int(self.hertz), on: screen)
-            }
-        }
-    }
-
-    /// A refresh has just begun. What is drawn before the next one can be shown then, if the system doesn't need longer.
-    @objc private func refresh(_ link: CADisplayLink) {
-        let asked = CACurrentMediaTime(), length = max(link.targetTimestamp - link.timestamp, 0.5 / hertz)
-        if case .video(let full) = route {
-            // The video layer shows a picture with the first refresh after it was handed over.
-            guard let way = video.withLock({ $0 }) else { change(); return }
-            let size = layer.drawableSize
-            guard size.width >= 2, size.height >= 2 else { return }
-            autoreleasepool {
-                paint(at: link.targetTimestamp, by: link.targetTimestamp, asked: asked, pause: 0, size: size) { hdr in way.canvas(size, full: full, hdr: hdr).map { .video($0, way) } }
-            }
-            return
-        }
-        let (skips, refreshes) = lead.withLock { ($0.skips(now: asked), $0.refreshes) }
-        if skips { return }
-        let left = (link.targetTimestamp - asked) * 1_000_000, alone = Self.running.withLock { $0 } == 1
-        var pause = latch.withLock { alone ? $0.wait(left: min(left, length * 1_000_000)) : 0 }
-        if pause > 100 { Self.sleep(until: asked + pause / 1_000_000) } else { pause = 0 }
-        // The layer has only a few to draw on, and gets each back once nobody holds it any more.
-        autoreleasepool {
-            paint(at: link.timestamp + Double(refreshes) * length, by: link.targetTimestamp, asked: asked, pause: pause, since: link.timestamp, length: length, size: layer.drawableSize) { _ in self.layer.nextDrawable().map { .drawable($0) } }
-        }
     }
 
     func metalDisplayLink(_ link: CAMetalDisplayLink, needsUpdate update: CAMetalDisplayLink.Update) {
@@ -361,22 +202,15 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
             if pause > 100 { Self.sleep(until: asked + pause / 1_000_000) } else { pause = 0 }
         }
         paint(at: update.targetPresentationTimestamp, by: update.targetTimestamp, asked: asked, pause: pause,
-              size: CGSize(width: update.drawable.texture.width, height: update.drawable.texture.height)) { _ in .drawable(update.drawable) }
+              on: update.drawable)
     }
 
-    /// Draws the picture that is due when the screen shows it `at`, which has to be done `by` then. `since`: when the refresh began, and its
-    /// `length`, where nothing says for sure when the screen will show it.
-    private func paint(at presentation: CFTimeInterval, by deadline: CFTimeInterval, asked: CFTimeInterval, pause: Double, since: CFTimeInterval? = nil, length: Double = 0, size full: CGSize,
-                       on next: (_ hdr: Bool) -> Canvas?) {
+    /// Draws the picture that is due when the screen shows it `at`, which has to be done `by` then.
+    private func paint(at presentation: CFTimeInterval, by deadline: CFTimeInterval, asked: CFTimeInterval, pause: Double, on drawable: CAMetalDrawable) {
         let state = drawing.now, ahead = max(0, presentation - asked) * 1_000_000
-        // The layer's own size says whether there is something to make up for, as a new one only counts from a later drawable on.
-        let corrected = role == .game && !route.isVideo ? self.corrected.withLock { $0?.drawn == full ? $0 : nil } : nil, size = corrected?.shown ?? full
-        if role == .game {
-            if wanted(state) != route || wantsOwn(state) != isOwn || wantsCorrected(state) != isCorrected { change() }
-            if !route.isVideo, let news = latch.withLock({ $0.asked(ahead: ahead, refresh: 1_000_000 / hertz) }) {
-                Log.shared.add(String(format: route == .quick ? "Quick: the screen shows a picture %.1f refreshes after it was asked for, drawn within %.1f ms. Room above white: %.1f"
-                    : "The system asks for a picture %.1f refreshes before it shows it, and wants it drawn within %.1f ms. Room above white: %.1f", news, (deadline - asked) * 1000, highlights.room ?? 0))
-            }
+        let canvas = drawable.texture, size = CGSize(width: canvas.width, height: canvas.height)
+        if role == .game, let news = latch.withLock({ $0.asked(ahead: ahead, refresh: 1_000_000 / hertz) }) {
+            Log.shared.add(String(format: "The system asks for a picture %.1f refreshes before it shows it, and wants it drawn within %.1f ms. Room above white: %.1f", news, (deadline - asked) * 1000, highlights.room ?? 0))
         }
         let chosen = CACurrentMediaTime(), notice = max(0, presentation - chosen) * 1_000_000
         let target = GameStream.now &+ UInt64(notice)
@@ -386,112 +220,57 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         let bright = picture.facts.hdr || earlier?.facts.hdr == true
         let isOther = bright && highlights.follow(screenRoom.withLock { $0 }, after: chosen - lastDrawn)
         // Nothing new to see: leave the screen as it is, and the battery alone.
-        if picture === lastPicture, state == lastState, full == lastSize, !isOther { return }
-        guard let target = next(bright) else { if fresh != nil { pictures.figures?.dropped(at: GameStream.now) }; return }
-        lastPicture = picture; lastState = state; lastSize = full; lastDrawn = chosen
+        if picture === lastPicture, state == lastState, size == lastSize, !isOther { return }
+        lastPicture = picture; lastState = state; lastSize = size; lastDrawn = chosen
 
+        let result = prepareLayer(hdr: bright, for: canvas.pixelFormat)
         guard let commands = Self.queue.makeCommandBuffer() else { return }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = canvas
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
+        encoder.setRenderPipelineState(canvas.pixelFormat == Self.deep ? Self.deepPipeline : Self.pipeline)
         var held: [Any] = [picture]
-        /// Draws everything once, on targets of the screen's size times `scale`.
-        typealias Plane = (texture: MTLTexture, empty: MTLClearColor)
-        func draw(on targets: [Plane?], with brushes: Brushes, as result: Result, scale: CGFloat = 1) {
-            let pass = MTLRenderPassDescriptor()
-            for (i, target) in targets.enumerated() {
-                guard let target else { continue }
-                pass.colorAttachments[i].texture = target.texture
-                pass.colorAttachments[i].loadAction = .clear
-                pass.colorAttachments[i].storeAction = .store
-                pass.colorAttachments[i].clearColor = target.empty
-            }
-            guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
-            encoder.setRenderPipelineState(brushes.game)
-            if result == .filmPQ || result == .film { var colours = VideoColours(wide: bright); encoder.setFragmentBytes(&colours, length: MemoryLayout<VideoColours>.stride, index: 1) }
-            let whole = CGSize(width: (size.width * scale).rounded(.down), height: (size.height * scale).rounded(.down))
-            func frame(_ picture: Picture) -> CGRect {
-                // The lens fills its window; which part it shows already has the window's shape.
-                let frame = role == .lens ? CGRect(origin: .zero, size: size) : Self.frame(of: picture, in: size, fill: state.fill)
-                return frame.applying(CGAffineTransform(scaleX: scale, y: scale))
-            }
-            if role == .game, let comparison = state.comparison {
-                let here = frame(picture), cut = Int((here.minX + here.width * CGFloat(state.line)).rounded()).clamped(to: 0...Int(whole.width))
-                var other = picture, imitate: Float = 0
-                switch comparison {
-                case .halfColour: imitate = 1
-                case .ordinaryRange: imitate = 2
-                case .before: other = earlier ?? picture
-                }
-                held.append(other)
-                if cut > 0 {
-                    encoder.setScissorRect(MTLScissorRect(x: 0, y: 0, width: cut, height: Int(whole.height)))
-                    held += self.draw(other, encoder, frame(other), state, as: result, imitate: imitate)
-                }
-                if cut < Int(whole.width) {
-                    encoder.setScissorRect(MTLScissorRect(x: cut, y: 0, width: Int(whole.width) - cut, height: Int(whole.height)))
-                    held += self.draw(picture, encoder, here, state, as: result, imitate: 0)
-                }
-            } else {
-                held += self.draw(picture, encoder, frame(picture), state, as: result, imitate: 0)
-                if role == .game, let plate = state.plate { lay(plate, encoder, on: size, scale: scale, with: brushes, as: result); held.append(plate) }
-            }
-            encoder.endEncoding()
-        }
 
-        switch target {
-        case .drawable(let drawable):
-            let canvas = drawable.texture
-            if let corrected {
-                // While the layer's size changes it can still give one of the size before.
-                guard canvas.width == Int(full.width), canvas.height == Int(full.height), let own = corrected.canvas(deep: bright) else { lastPicture = nil; if fresh != nil { pictures.figures?.dropped(at: GameStream.now) }; return }
-                let takes = prepareLayer(hdr: bright, for: canvas.pixelFormat)
-                draw(on: [(own, MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1))], with: bright ? Self.bright : Self.ordinary, as: bright ? .numbers : .ordinary)
-                corrected.draw(onto: canvas, takes: takes.number, strength: state.correction, commands)
-                commands.addCompletedHandler { done in corrected.count(done.gpuEndTime - done.gpuStartTime, late: done.gpuEndTime > deadline, strength: state.correction, hdr: bright) }
-                break
+        // The lens fills its window; which part it shows already has the window's shape.
+        let frame = role == .lens ? CGRect(origin: .zero, size: size) : Self.frame(of: picture, in: size, fill: state.fill)
+        if role == .game, let comparison = state.comparison {
+            let cut = Int((frame.minX + frame.width * CGFloat(state.line)).rounded()).clamped(to: 0...Int(size.width))
+            var other = picture, imitate: Float = 0
+            switch comparison {
+            case .halfColour: imitate = 1
+            case .ordinaryRange: imitate = 2
+            case .before: other = earlier ?? picture
             }
-            draw(on: [(canvas, MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1))], with: canvas.pixelFormat == Self.deep ? Self.bright : Self.ordinary, as: prepareLayer(hdr: bright, for: canvas.pixelFormat))
-        case .video(let canvas, _):
-            let black = VideoColours(wide: bright), result: Result = bright ? .filmPQ : .film
-            let light: Plane = (canvas.light, MTLClearColor(red: Double(black.brightness.w), green: 0, blue: 0, alpha: 1))
-            let colour: Plane = (canvas.colour, MTLClearColor(red: Double(black.blue.w), green: Double(black.red.w), blue: 0, alpha: 1))
-            if canvas.colour.width == canvas.light.width { draw(on: [light, colour], with: Self.bothPlanes, as: result) }
-            else { draw(on: [light], with: Self.lightPlane, as: result); draw(on: [nil, colour], with: Self.colourPlane, as: result, scale: 0.5) }
-        }
-
-        if case .video(let canvas, let way) = target {
-            let figures = fresh != nil ? pictures.figures : nil
-            // It may only be handed over once it is drawn: nothing says that the display's side waits for that.
-            commands.addCompletedHandler { done in
-                withExtendedLifetime(held) {}
-                let late = done.gpuEndTime > deadline
-                figures?.drew(at: GameStream.now, took: (done.gpuEndTime - chosen) * 1000, waited: max(0, done.gpuStartTime - chosen) * 1000)
-                way.show(canvas) { taken in
-                    guard taken else { figures?.dropped(at: GameStream.now); return }
-                    // The system doesn't say when it was seen. The next refresh is the soonest.
-                    let at = GameStream.now &+ UInt64(max(0, presentation - CACurrentMediaTime()) * 1_000_000)
-                    figures?.shown(at: at, decode: picture.decode, wait: Double(Int64(at) - Int64(picture.ready)) / 1000, late: late, ahead: ahead / 1000)
-                }
+            held.append(other)
+            if cut > 0 {
+                encoder.setScissorRect(MTLScissorRect(x: 0, y: 0, width: cut, height: Int(size.height)))
+                held += draw(other, encoder, Self.frame(of: other, in: size, fill: state.fill), state, as: result, imitate: imitate)
             }
-            commands.commit()
-            if fresh != nil, picture.facts.hdr, picture.facts.bits > 8, pictures.takeMeasure() { measure(picture) }
-            return
+            if cut < Int(size.width) {
+                encoder.setScissorRect(MTLScissorRect(x: cut, y: 0, width: Int(size.width) - cut, height: Int(size.height)))
+                held += draw(picture, encoder, frame, state, as: result, imitate: 0)
+            }
+        } else {
+            held += draw(picture, encoder, frame, state, as: result, imitate: 0)
+            if role == .game, let plate = state.plate { lay(plate, encoder, on: size, deep: canvas.pixelFormat == Self.deep, as: result); held.append(plate) }
         }
-        guard case .drawable(let drawable) = target else { return }
+        encoder.endEncoding()
 
         if fresh != nil {
             let figures = pictures.figures
             #if targetEnvironment(simulator)
             figures?.shown(at: GameStream.now, decode: picture.decode, wait: Double(Int64(GameStream.now) - Int64(picture.ready)) / 1000)   // it can't tell when
             #else
-            let latest = presentation + 0.5 / hertz, latch = self.latch, lead = self.lead
+            let latest = presentation + 0.5 / hertz, latch = self.latch
             commands.addCompletedHandler { done in
                 let took = (done.gpuEndTime - chosen) * 1_000_000, late = done.gpuEndTime > deadline
-                latch.withLock { $0.drew(in: took); if late, since == nil { $0.missed(after: pause) } }
+                latch.withLock { $0.drew(in: took); if late { $0.missed(after: pause) } }
                 figures?.drew(at: GameStream.now, took: took / 1000, waited: max(0, done.gpuStartTime - chosen) * 1000)
             }
             drawable.addPresentedHandler { drawable in
                 guard drawable.presentedTime > 0 else { figures?.dropped(at: GameStream.now); return }
-                // Without a place of its own, only this shows whether it was in time.
-                if let since, lead.withLock({ $0.shown(after: drawable.presentedTime - since, refresh: length) }) { latch.withLock { $0.missed(after: pause) } }
                 let ago = CACurrentMediaTime() - drawable.presentedTime
                 let at = GameStream.now &- UInt64(max(0, ago) * 1_000_000)
                 figures?.shown(at: at, decode: picture.decode, wait: Double(Int64(at) - Int64(picture.ready)) / 1000, late: drawable.presentedTime > latest,
@@ -538,13 +317,7 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
     private static func sleep(until time: CFTimeInterval) { mach_wait_until(UInt64(time * ticks)) }
 
     /// What the layer is given. The shader knows them by these numbers.
-    /// The last two are a video's, with and without HDR.
-    private enum Result {
-        /// `numbers` is for `Corrected`, which then gives the layer what it takes.
-        case ordinary, pq, light, filmPQ, film, numbers
-        var isBright: Bool { self != .ordinary && self != .film }
-        var number: Float { switch self { case .ordinary, .film: 0; case .pq: 1; case .light: 2; case .filmPQ: 3; case .numbers: 4 } }
-    }
+    private enum Result: Float { case ordinary = 0, pq = 1, light = 2 }
 
     /// HDR is given as light, where 1 is ordinary white by definition. In PQ, the format it arrives in, Core Animation takes 100 nits for ordinary
     /// white, and HDR pictures count on 203 (ITU-R BT.2408). Handed on as it is, everything would be twice as bright as it was made.
@@ -558,12 +331,12 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         // The system isn't told how bright the picture gets (`edrMetadata`). It would fit it to the screen in a pass of its own, and a game that
         // needs one never goes straight to the screen. The shader does that: see `Highlights`.
         switch result {
-        case .ordinary, .film:
+        case .ordinary:
             // The PC's desktop is drawn for an ordinary (sRGB) screen.
             layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
-        case .light, .numbers:
+        case .light:
             layer.colorspace = CGColorSpace(name: CGColorSpace.extendedLinearITUR_2020)
-        case .pq, .filmPQ:
+        case .pq:
             layer.colorspace = CGColorSpace(name: CGColorSpace.itur_2100_PQ)
         }
         layer.wantsExtendedDynamicRangeContent = hdr
@@ -585,10 +358,10 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         guard let (textures, held) = textures(of: picture) else { return [] }
         var look = Self.colours(picture)
         look.luma = SIMD4(Float(textures[0].width), Float(textures[0].height), Float(textures[1].width), Float(textures[1].height))
-        look.levels.w = result.isBright && !picture.facts.hdr ? 1 : 0
-        look.result.x = result.number
+        look.levels.w = result != .ordinary && !picture.facts.hdr ? 1 : 0
+        look.result.x = result.rawValue
         // Where HDR is forced, the system believes that there is no room at all.
-        if result.isBright, let to = Highlights.bounds(made: Double(state.brightest), wished: Double(state.wished), own: Double(state.own), room: highlights.room, trusts: !state.forceHDR) {
+        if result != .ordinary, let to = Highlights.bounds(made: Double(state.brightest), wished: Double(state.wished), own: Double(state.own), room: highlights.room, trusts: !state.forceHDR) {
             look.result.y = Float(to.peak) * max(1, state.glow); look.result.z = Float(to.room)
         }
         look.taste = SIMD4(state.glow, state.vividness, state.shadows, state.sharpen)
@@ -607,12 +380,12 @@ final class Painter: NSObject, CAMetalDisplayLinkDelegate, @unchecked Sendable {
         return held
     }
 
-    private func lay(_ plate: Plate, _ encoder: MTLRenderCommandEncoder, on size: CGSize, scale: CGFloat, with brushes: Brushes, as result: Result) {
+    private func lay(_ plate: Plate, _ encoder: MTLRenderCommandEncoder, on size: CGSize, deep: Bool, as result: Result) {
         var place = PlatePlace()
         place.frame = SIMD4(Float(plate.frame.minX / size.width), Float(plate.frame.minY / size.height), Float(plate.frame.width / size.width), Float(plate.frame.height / size.height))
-        place.how.x = result.number
-        encoder.setRenderPipelineState(brushes.plate)
-        encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: size.width * scale, height: size.height * scale, znear: 0, zfar: 1))
+        place.how.x = result.rawValue
+        encoder.setRenderPipelineState(deep ? Self.deepPlatePipeline : Self.platePipeline)
+        encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: size.width, height: size.height, znear: 0, zfar: 1))
         encoder.setVertexBytes(&place, length: MemoryLayout<PlatePlace>.stride, index: 0)
         encoder.setFragmentBytes(&place, length: MemoryLayout<PlatePlace>.stride, index: 0)
         encoder.setFragmentTexture(plate.texture, index: 0)
@@ -661,12 +434,8 @@ extension Comparable {
 /// The game, as a view.
 final class GameSurface: UIView {
     private let inner = CAMetalLayer()
-    private var videoLayer: CALayer?
     private let painter: Painter
-    /// How many pixels the view has, which isn't always what the layer is drawn with.
-    private var shown = CGSize.zero
     private let changed: ((GameSurface) -> Void)?
-    private let role: Painter.Role
     /// What the log calls it.
     private let name: String
     private var looks: Task<Void, Never>?
@@ -677,7 +446,7 @@ final class GameSurface: UIView {
 
     init(role: Painter.Role, pictures: PictureQueue, drawing: Drawing, name: String, changed: ((GameSurface) -> Void)? = nil) {
         self.changed = changed
-        self.name = name; self.role = role
+        self.name = name
         painter = Painter(layer: inner, role: role, pictures: pictures, drawing: drawing)
         super.init(frame: .zero)
         // A display that takes another mode doesn't always change its size in points.
@@ -725,7 +494,6 @@ final class GameSurface: UIView {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         inner.frame = bounds
-        videoLayer?.frame = bounds
         // A connected display is drawn in its mode's own pixels, which its scale doesn't always come to.
         var scale = screen.nativeScale
         if screen != UIScreen.main, let mode = screen.currentMode?.size, screen.bounds.width > 0 { scale = mode.width / screen.bounds.width }
@@ -733,12 +501,9 @@ final class GameSurface: UIView {
         scale = Panel.scale(native: Size(Int(native.width), Int(native.height)), width: points.width, height: points.height, reported: scale)
         if inner.contentsScale != scale { inner.contentsScale = scale }
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
-        let isNew = size.width > 0 && size.height > 0 && shown != size
-        // What the system puts a display's picture together at, which it shrinks to the mode. Only for a view that is all there is on it.
-        let isWhole = screen != UIScreen.main && abs(bounds.width - points.width) < 0.5 && abs(bounds.height - points.height) < 0.5
-        painter.fit(shown: size, drawn: isWhole ? CGSize(width: (points.width * screen.scale).rounded(), height: (points.height * screen.scale).rounded()) : size)
+        let isNew = size.width > 0 && size.height > 0 && inner.drawableSize != size
         if isNew {
-            shown = size
+            inner.drawableSize = size
             Log.shared.add("Drawing, \(name): \(Int(bounds.width)) x \(Int(bounds.height)) points at \(String(format: "%.3f", scale)), \(Int(size.width)) x \(Int(size.height)) pixels. "
                 + "Screen: bounds \(Int(points.width)) x \(Int(points.height)), native \(Int(native.width)) x \(Int(native.height)), scale \(String(format: "%.3f", screen.scale)), native scale \(String(format: "%.3f", screen.nativeScale))\(screen == UIScreen.main ? ", main" : "")")
         }
@@ -752,18 +517,12 @@ final class GameSurface: UIView {
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
-        if let screen = window?.windowScene?.screen, videoLayer == nil, role == .game, screen != UIScreen.main || Staging.words.contains("video") {
-            let way = painter.openVideo()
-            way.frame = bounds
-            layer.addSublayer(way)
-            videoLayer = way
-        }
-        if let screen = window?.windowScene?.screen { painter.start(hertz: screen.maximumFramesPerSecond, on: screen) } else { painter.stop(); painter.giveBack() }
+        if let screen = window?.windowScene?.screen { painter.start(hertz: screen.maximumFramesPerSecond, on: screen) } else { painter.stop() }
         setNeedsLayout()
     }
 
     /// The picture's size in the panel's own pixels.
-    var pixels: Size { Size(Int(shown.width), Int(shown.height)) }
+    var pixels: Size { Size(Int(inner.drawableSize.width), Int(inner.drawableSize.height)) }
     var pixelsPerPoint: CGFloat { inner.contentsScale }
 }
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Makes the video clips for the decoder test. Needs numpy and an ffmpeg with libx265.
+"""Makes video clips of a set bitrate. The app has one, to ask a device whether it decodes 4:4:4. Needs numpy and an ffmpeg with libx265.
 
-    python3 make_clips.py ../DecoderTest/Clips
+    python3 make_speed_clips.py FOLDER
 
 Every clip is one keyframe and three ordinary frames of a moving, detailed picture. All frames in
 a clip are about the same size, as they are in a game stream, and that size is what one frame gets
@@ -11,7 +11,7 @@ import concurrent.futures, json, math, pathlib, subprocess, sys, tempfile
 import numpy as np
 
 WIDTH, HEIGHT, FRAMES, FPS = 2752, 2064, 4, 120  # the iPad Pro 13-inch screen; the open Duo is a little smaller
-MBPS = [50, 150, 300, 500, 800]
+MBPS = [150]
 FORMATS = {  # name: (chroma, bits, ffmpeg pixel format, x265 profile)
     "420-8": ("4:2:0", 8, "yuv420p", "main"),
     "420-10": ("4:2:0", 10, "yuv420p10le", "main10"),
